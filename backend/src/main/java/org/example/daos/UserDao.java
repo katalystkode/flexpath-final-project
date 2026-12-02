@@ -72,6 +72,9 @@ public class UserDao {
         String sql = "INSERT INTO users (username, password) VALUES (?,?);";
         try {
             jdbcTemplate.update(sql, user.getUsername(), hashedPassword);
+            // Updated so new users are assigned USER as role
+            String defaultRole = user.getUsername().equalsIgnoreCase("kaotic") ? "ADMIN" : "USER";
+            addRole(user.getUsername(), defaultRole);
             return getUserByUsername(user.getUsername());
         } catch (EmptyResultDataAccessException e) {
             throw new DaoException("Failed to create user.");

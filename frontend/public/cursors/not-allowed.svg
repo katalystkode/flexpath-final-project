@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="naGlass" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00ffc4" stop-opacity="0.35"/>
+      <stop offset="35%" stop-color="#0b1b24" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#040b0f" stop-opacity="0.95"/>
+    </linearGradient>
+    <filter id="naGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1" flood-color="#000000" flood-opacity="0.8"/>
+      <feDropShadow dx="0" dy="0" stdDeviation="1.5" flood-color="#ff0055" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+
+  <!-- Ambient Under-Shadow Layer -->
+  <g transform="translate(0.5, 1.2)" opacity="0.7">
+    <circle cx="16" cy="16" r="11" fill="#020709" stroke="#000000" stroke-width="2.8" />
+  </g>
+
+  <!-- Main Not-Allowed Body -->
+  <g filter="url(#naGlow)">
+    <circle cx="16" cy="16" r="10.5"
+            fill="url(#naGlass)"
+            stroke="#00ffc4"
+            stroke-width="1.35" />
+
+    <!-- Cyber Slash Bar in Glowing Crimson-Mint Accent -->
+    <line x1="8.5" y1="8.5" x2="23.5" y2="23.5"
+          stroke="#ff0055"
+          stroke-width="2.2"
+          stroke-linecap="round" />
+
+    <!-- Specular Arc -->
+    <path d="M 8.5,16 A 7.5,7.5 0 0,1 16,8.5"
+          stroke="rgba(255, 255, 255, 0.7)"
+          stroke-width="0.9"
+          fill="none"
+          stroke-linecap="round" />
+  </g>
+</svg>

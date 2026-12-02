@@ -66,6 +66,7 @@ public class UserController {
      * @param username The username of the user.
      * @return The updated user.
      */
+    @PreAuthorize("hasAuthority('ADMIN') or #username.equalsIgnoreCase(principal.username)")
     @PutMapping(path = "/{username}/password")
     public User updatePassword(@RequestBody String password, @PathVariable String username) {
         User user = userDao.getUserByUsername(username);
@@ -81,6 +82,7 @@ public class UserController {
      *
      * @param username The username of the user to delete.
      */
+    @PreAuthorize("hasAuthority('ADMIN') or #username.equalsIgnoreCase(principal.username)")
     @DeleteMapping(path = "/{username}")
     public int delete(@PathVariable String username) {
         return userDao.deleteUser(username);
@@ -91,6 +93,7 @@ public class UserController {
      *
      * @return A list of all roles for the user.
      */
+    @PreAuthorize("hasAuthority('ADMIN') or #username.equalsIgnoreCase(principal.username)")
     @GetMapping(path = "/{username}/roles")
     public List<String> getRoles(@PathVariable String username) {
         return userDao.getRoles(username);

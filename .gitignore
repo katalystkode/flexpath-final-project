@@ -27,3 +27,5 @@ dist-ssr
 
 backend/.idea
 backend/target
+coverage
+frontend/.vscode
