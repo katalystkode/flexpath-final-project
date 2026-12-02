@@ -32,9 +32,9 @@ In terms of the project structure:
 
 ### 2. Backend Setup (Spring Boot)
 1. Open the `backend` folder in IntelliJ IDEA (or use Maven from the terminal).
-2. Set the `DB_USERNAME` and `DB_PASSWORD` environment variables for your local MySQL setup (referenced in `backend/src/main/resources/application.properties`):
+2. Set the `DB_USERNAME` and `DB_PASSWORD` environment variables for your local MySQL setup (`DB_HOST`, `DB_PORT`, and `DB_NAME` automatically default to `localhost:3306/flexpath_final` locally when not set in `backend/src/main/resources/application.properties`):
    ```properties
-   spring.datasource.url=jdbc:mysql://localhost:3306/flexpath_final
+   spring.datasource.url=jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:flexpath_final}
    spring.datasource.username=${DB_USERNAME}
    spring.datasource.password=${DB_PASSWORD}
    ```
