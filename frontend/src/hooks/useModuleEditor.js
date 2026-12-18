@@ -38,7 +38,7 @@ export function useModuleEditor(targetModule) {
   };
 
   // Saves the newly resized rotary diameter or fader length as the default for future controls and commits it
-  const handleResizeControl = (jackId, newSize) => {
+  const handleResizeControl = (jackId, newSize, recordHistory = true) => {
     if (!currentModule) return;
     const targetJack = currentModule.calibration?.jacks?.find((j) => j.id === jackId);
     saveRecentControlSize(targetJack?.type, newSize);
@@ -46,7 +46,7 @@ export function useModuleEditor(targetModule) {
     const updatedJacks = (currentModule.calibration?.jacks || []).map((j) =>
       j.id === jackId ? { ...j, size: newSize } : j
     );
-    commitCalibration({ ...currentModule.calibration, jacks: updatedJacks });
+    commitCalibration({ ...currentModule.calibration, jacks: updatedJacks }, recordHistory);
   };
 
   // Commits a fader's updated orientation angle (-90 to +90 deg in 5° steps)

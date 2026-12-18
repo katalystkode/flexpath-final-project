@@ -178,6 +178,13 @@ export const CALIBRATION_CATEGORIES = [
     filter: (i) => i.type === "fader",
   },
   {
+    key: "switch",
+    label: "Switches",
+    headerColorClass: "text-[#ff6b00]",
+    pillClass: "jack-type-pill--switch",
+    filter: (i) => i.type === "switch",
+  },
+  {
     key: "custom",
     label: "Custom Parameters",
     headerColorClass: "text-[#bf55ec]",
@@ -193,6 +200,7 @@ export function getCalibrationBadgeConfig(item, category) {
   const isRotary = item.type === "knob" || item.type === "attenuator";
   const isAtten = item.type === "attenuator";
   const isFader = item.type === "fader";
+  const isSwitch = item.type === "switch";
   const isCustom = item.type === "custom";
 
   let badgeLabel = item.type.toUpperCase();
@@ -206,11 +214,14 @@ export function getCalibrationBadgeConfig(item, category) {
   } else if (isFader) {
     badgeLabel = "FADER";
     pillClass = "jack-type-pill--fader";
+  } else if (isSwitch) {
+    badgeLabel = item.switchStyle === "slider" ? "SLIDE" : "LEVER";
+    pillClass = "jack-type-pill--switch";
   } else if (isCustom) {
     badgeLabel = (item.name || item.controlSubtype || "CUSTOM").toUpperCase();
   }
 
-  return { badgeLabel, pillClass, isRotary, isAtten, isFader, isCustom };
+  return { badgeLabel, pillClass, isRotary, isAtten, isFader, isSwitch, isCustom };
 }
 
 /*
@@ -266,6 +277,24 @@ export function getModuleCustomControls(module, activeRack = []) {
     : extractCustomControls(module.calibration);
 }
 
+// Resolves calibrated switch controls for a placed module, preferring live activeRack calibration
+export function getModuleSwitches(module, activeRack = []) {
+  if (!module) return [];
+  const liveMod =
+    (activeRack || []).find(
+      (m) =>
+        String(m.instanceId) === String(module.instanceId) ||
+        isSameModuleModel(m, module)
+    ) || null;
+  const liveSwitches = sortControlsByName(
+    (liveMod?.calibration?.jacks || []).filter((j) => j.type === "switch")
+  );
+  if (liveSwitches.length > 0) return liveSwitches;
+  return sortControlsByName(
+    (module.calibration?.jacks || []).filter((j) => j.type === "switch")
+  );
+}
+
 /*
 Toggles the SVG hover glow class on a faceplate control wrapper matching jackId.
 */
@@ -279,17 +308,22 @@ export function setControlHoverGlow(jackId, isHovering) {
 
 export const MIN_FADER_SIZE = 32;
 export const MAX_FADER_SIZE = 300;
+export const MIN_SWITCH_SIZE = 20;
+export const MAX_SWITCH_SIZE = 120;
+export const SLIDER_SWITCH_ASPECT = 0.62;
 
 export const CONTROL_SIZE_DEFAULTS = {
   knob: 96,
   attenuator: 32,
   fader: 112,
+  switch: 40,
 };
 
 const CONTROL_SIZE_STORAGE_KEYS = {
   knob: "last_knob_size",
   attenuator: "last_attenuator_size",
   fader: "last_fader_size",
+  switch: "last_switch_size",
 };
 
 // Bounding-box offsets (in rem) from a fader's center, including Rotate and Resize handles
@@ -534,6 +568,9 @@ export function resolveRecentControlSize(
         if (type === "fader") {
           return finalizeSize(Math.max(MIN_FADER_SIZE, Math.min(MAX_FADER_SIZE, stored)));
         }
+        if (type === "switch") {
+          return Math.max(MIN_SWITCH_SIZE, Math.min(MAX_SWITCH_SIZE, stored));
+        }
         if (type === "knob" && stored < 64) return CONTROL_SIZE_DEFAULTS.knob;
         return stored;
       }
@@ -556,19 +593,102 @@ export function saveRecentControlSize(type, size) {
   }
 }
 
-// Formats a fader's rotation angle into a human-readable sidebar subtitle
-export function formatFaderOrientation(rotation) {
-  const angle = typeof rotation === "number" ? rotation : 0;
-  if (angle === 0) return "VERTICAL";
-  if (Math.abs(angle) === 90) return "HORIZONTAL";
-  return `DIAGONAL (${angle}°)`;
+// Default position labels for a switch based on style, orientation, and detent count
+export function getDefaultSwitchPositions(
+  switchStyle = "lever",
+  orientation = "vertical",
+  includeCenter = true
+) {
+  const isHoriz = orientation === "horizontal";
+  if (switchStyle === "slider" || !includeCenter) {
+    return isHoriz ? ["Left", "Right"] : ["Up", "Down"];
+  }
+  return isHoriz ? ["Left", "Center", "Right"] : ["Up", "Center", "Down"];
 }
 
-// Calculates a rotary or fader control's display scale percentage
+// Form field prompt labels matching a switch's orientation and detent count
+export function getSwitchPositionFieldLabels(orientation = "vertical", count = 3) {
+  const isHoriz = orientation === "horizontal";
+  if (count <= 2) {
+    return isHoriz
+      ? ["Left position", "Right position"]
+      : ["Up position", "Down position"];
+  }
+  return isHoriz
+    ? ["Left position", "Center position", "Right position"]
+    : ["Up position", "Center position", "Down position"];
+}
+
+// Normalizes a switch's position labels, filling any blank entries with directional defaults
+export function resolveSwitchPositions(item) {
+  const style = item?.switchStyle === "slider" ? "slider" : "lever";
+  const orientation = item?.orientation === "horizontal" ? "horizontal" : "vertical";
+  const raw = Array.isArray(item?.positions) ? item.positions : [];
+  const includeCenter = style === "lever" && (raw.length === 0 || raw.length >= 3);
+  const defaults = getDefaultSwitchPositions(style, orientation, includeCenter);
+  return defaults.map((fallback, idx) => {
+    const trimmed = String(raw[idx] ?? "").trim();
+    return trimmed || fallback;
+  });
+}
+
+// Clamps a stored switch value to a valid position index (0..positions.length - 1)
+export function resolveSwitchPositionIndex(item, rawValue) {
+  const positions = resolveSwitchPositions(item);
+  const parsed = Number(rawValue);
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed >= positions.length) {
+    return 0;
+  }
+  return parsed;
+}
+
+// Advances a switch to its next detent, wrapping back to 0
+export function cycleSwitchPositionIndex(item, currentIndex = 0) {
+  const positions = resolveSwitchPositions(item);
+  const safeCurrent = resolveSwitchPositionIndex(item, currentIndex);
+  return (safeCurrent + 1) % positions.length;
+}
+
+// Returns custom switch position labels for the sidebar card, or [] if all positions use directional defaults
+export function getCustomSwitchPositions(item) {
+  const style = item?.switchStyle === "slider" ? "slider" : "lever";
+  const orientation = item?.orientation === "horizontal" ? "horizontal" : "vertical";
+  const positions = resolveSwitchPositions(item);
+  const defaults = getDefaultSwitchPositions(style, orientation, positions.length >= 3);
+  const allDefault = positions.every(
+    (label, idx) => label.toLowerCase() === (defaults[idx] || "").toLowerCase()
+  );
+  return allDefault ? [] : positions;
+}
+
+// Returns [min, max] size bounds for a resizable control (respecting editor bounds for faders)
+export function getControlSizeBounds(item, module = null) {
+  if (item?.type === "fader") {
+    const maxAllowed = fitFaderSizeToContainer(
+      MAX_FADER_SIZE,
+      module,
+      item.rotation ?? 0,
+      item.x ?? 50,
+      item.y ?? 50
+    );
+    return { min: MIN_FADER_SIZE, max: Math.max(MIN_FADER_SIZE, maxAllowed) };
+  }
+  if (item?.type === "switch") {
+    return { min: MIN_SWITCH_SIZE, max: MAX_SWITCH_SIZE };
+  }
+  return { min: 20, max: 220 };
+}
+
+// Calculates a rotary, fader, or switch control's display scale percentage
 export function getControlScalePercent(item) {
   const type = item?.type;
   const currentSize = Number(item?.size) || getDefaultControlSize(type);
-  const baseline = type === "fader" ? CONTROL_SIZE_DEFAULTS.fader : 84;
+  const baseline =
+    type === "fader"
+      ? CONTROL_SIZE_DEFAULTS.fader
+      : type === "switch"
+      ? CONTROL_SIZE_DEFAULTS.switch
+      : 84;
   return Math.round((currentSize / baseline) * 100);
 }
 
@@ -585,6 +705,11 @@ export function getControlMatchPeers(item, jacks = []) {
   if (item.type === "fader") {
     return sortControlsByName(
       jacks.filter((j) => j.type === "fader" && j.id !== item.id)
+    );
+  }
+  if (item.type === "switch") {
+    return sortControlsByName(
+      jacks.filter((j) => j.type === "switch" && j.id !== item.id)
     );
   }
   return [];

@@ -88,6 +88,19 @@ export default function RackManagerToolbar() {
           type="button"
           onClick={() => {
             setRackSidebarTab?.("calibration");
+            openModal("switchWizard");
+          }}
+          disabled={isControlsDisabled}
+          className={`btn-tactile ${isControlsDisabled ? "opacity-40 cursor-not-allowed" : ""}`}
+          title={controlsDisabledTitle || "Add Switch"}
+        >
+          + SWITCH
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setRackSidebarTab?.("calibration");
             openModal("customWizard");
           }}
           disabled={isControlsDisabled}

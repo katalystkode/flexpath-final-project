@@ -1,8 +1,14 @@
 import RotaryControl from "../controls/RotaryControl";
 import FaderControl from "../controls/FaderControl";
+import SwitchControl from "../controls/SwitchControl";
 import useKnobTurnGesture from "../../hooks/useKnobTurnGesture";
 import useFaderSlideGesture from "../../hooks/useFaderSlideGesture";
-import { getDefaultControlSize } from "../../utils/moduleCalibrationUtils";
+import {
+  cycleSwitchPositionIndex,
+  getDefaultControlSize,
+  resolveSwitchPositionIndex,
+  resolveSwitchPositions,
+} from "../../utils/moduleCalibrationUtils";
 import { HP_REM } from "../../utils/patchLayoutUtils";
 
 /*
@@ -32,6 +38,7 @@ export default function PatchRackModule({
     (j) => j.type === "knob" || j.type === "attenuator"
   );
   const faders = allControls.filter((j) => j.type === "fader");
+  const switches = allControls.filter((j) => j.type === "switch");
 
   const { handleKnobMouseDown, handleKnobDoubleClick } = useKnobTurnGesture({
     module,
@@ -144,6 +151,40 @@ export default function PatchRackModule({
               isInteractive={true}
               onMouseDown={(e) => handleFaderMouseDown(e, fader)}
               onDoubleClick={(e) => handleFaderDoubleClick(e, fader)}
+            />
+          );
+        })}
+
+        {switches.map((sw) => {
+          const switchSize = Number(sw.size) || getDefaultControlSize("switch");
+          const positions = resolveSwitchPositions(sw);
+          const activeIdx = resolveSwitchPositionIndex(
+            sw,
+            module.knobValues?.[sw.id]
+          );
+          const activeLabel = positions[activeIdx];
+          const titleText = isConnectionsLocked
+            ? `${sw.name || "Switch"}: ${activeLabel} • Locked (Connections locked)`
+            : `${sw.name || "Switch"}: ${activeLabel} • Click to toggle`;
+
+          return (
+            <SwitchControl
+              key={sw.id}
+              jack={{ ...sw, size: switchSize }}
+              positionIndex={activeIdx}
+              cursorClass={isConnectionsLocked ? "cursor-default" : "cursor-pointer"}
+              title={titleText}
+              isLocked={isConnectionsLocked}
+              isInteractive={true}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={() => {
+                if (isConnectionsLocked) return;
+                onUpdateKnobValue?.(
+                  module.instanceId,
+                  sw.id,
+                  cycleSwitchPositionIndex(sw, activeIdx)
+                );
+              }}
             />
           );
         })}

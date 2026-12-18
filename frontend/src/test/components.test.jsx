@@ -193,6 +193,28 @@ describe("Components & Workspaces Integration Suite", () => {
           { id: "j2", name: "In", type: "input", signalType: "cv", x: 20, y: 80 },
           { id: "k1", name: "Freq", type: "knob", x: 50, y: 30 },
           { id: "f1", name: "Crossfader", type: "fader", x: 50, y: 55, size: 112, rotation: 45 },
+          {
+            id: "sw1",
+            name: "Mode",
+            type: "switch",
+            switchStyle: "lever",
+            orientation: "vertical",
+            positions: ["VO", "SS", "PM"],
+            x: 75,
+            y: 40,
+            size: 40,
+          },
+          {
+            id: "sw2",
+            name: "Bypass",
+            type: "switch",
+            switchStyle: "slider",
+            orientation: "horizontal",
+            positions: ["Off", "On"],
+            x: 25,
+            y: 40,
+            size: 40,
+          },
         ],
         customControls: [{ id: "c1", name: "Model", type: "custom", x: 50, y: 15 }],
       },
@@ -274,6 +296,16 @@ describe("Components & Workspaces Integration Suite", () => {
     expect(screen.getByText("VERTICAL")).toBeInTheDocument();
     expect(screen.getByText("HORIZONTAL")).toBeInTheDocument();
     fireEvent.click(screen.getByText("DIAGONAL"));
+    fireEvent.click(screen.getByText("Cancel"));
+    fireEvent.click(screen.getByText("+ SWITCH"));
+    expect(screen.getByText(/Add Switch Control/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Lever Switch"));
+    fireEvent.click(screen.getByText("Continue"));
+    expect(screen.getByText(/Configure Lever Switch/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Up position:/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Center position:/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Remove Center Position"));
+    expect(screen.queryByLabelText(/^Center position:/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByText("OPEN_addControl"));
     expect(screen.getAllByText(/Configure INPUT Jack/i).length).toBeGreaterThan(0);
     u1();

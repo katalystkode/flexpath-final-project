@@ -22,7 +22,7 @@ export default function useInlineControlEdit({
 
   const startEditing = useCallback(
     (item) => {
-      if (!item || item.type === "custom" || isLocked) return;
+      if (!item || item.type === "custom" || item.type === "switch" || isLocked) return;
       setEditingId(item.id);
       setDraftName(item.name || "");
       setDraftType(item.type || "input");

@@ -4,6 +4,7 @@ import DeleteModal from "./DeleteModal";
 import SavePatchModal from "./SavePatchModal";
 import NewPatchModal from "./NewPatchModal";
 import AddControlModal from "./AddControlModal";
+import SwitchWizardModal from "./SwitchWizardModal";
 import SettingsModal from "./SettingsModal";
 import AdminConsoleModal from "./AdminConsoleModal";
 import AddConnectionModal from "./AddConnectionModal";
@@ -34,6 +35,9 @@ export default function ModalContainer() {
       case "editControl":
       case "customWizard":
         return <AddControlModal {...modalProps} />;
+      case "switchWizard":
+      case "editSwitch":
+        return <SwitchWizardModal {...modalProps} />;
       case "settings":
         return <SettingsModal {...modalProps} />;
       case "adminConsole":

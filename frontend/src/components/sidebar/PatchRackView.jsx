@@ -7,6 +7,10 @@ import useSmartPopover from "../../hooks/useSmartPopover";
 import {
   getModuleCopyNumbers,
   getModuleCustomControls,
+  getModuleSwitches,
+  resolveSwitchPositionIndex,
+  resolveSwitchPositions,
+  setControlHoverGlow,
 } from "../../utils/moduleCalibrationUtils";
 import { renderColorizedText } from "../../utils/colorUtils";
 import { unlockedIcon, lockedIcon } from "../ui/LockIcons";
@@ -55,6 +59,7 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
   const isLocked = isReadOnly ? true : patchCtx.isLocked;
   const setIsLocked = patchCtx.setIsLocked;
   const updateCustomValue = patchCtx.updateCustomValue;
+  const updateKnobValue = patchCtx.updateKnobValue;
 
   const notesText = isReadOnly
     ? readOnlyPatch?.notes
@@ -137,6 +142,9 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
               copyNum ? ` (${copyNum})` : ""
             }`;
             const customControls = getModuleCustomControls(module, activeRack);
+            const moduleSwitches = getModuleSwitches(module, activeRack);
+            const hasSidebarControls =
+              moduleSwitches.length > 0 || customControls.length > 0;
             const hasOpenDropdown = Boolean(
               openDropdownKey &&
                 openDropdownKey.startsWith(`${module.instanceId}-`)
@@ -169,9 +177,124 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                     </span>
                   </div>
 
-                  {/* CUSTOM CONTROLS DROPDOWNS & INPUTS */}
-                  {customControls.length > 0 && (
+                  {/* SWITCH & CUSTOM CONTROLS DROPDOWNS & INPUTS */}
+                  {hasSidebarControls && (
                     <div className="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 mt-2 pt-2 border-t border-white/[0.06]">
+                      {moduleSwitches.map((sw) => {
+                        const positions = resolveSwitchPositions(sw);
+                        const activeIdx = resolveSwitchPositionIndex(
+                          sw,
+                          module.knobValues?.[sw.id]
+                        );
+                        const currentLabel = positions[activeIdx];
+
+                        if (isReadOnly) {
+                          return (
+                            <div key={sw.id} className="contents">
+                              <span className="text-xs font-mono text-[#ff6b00] font-semibold uppercase tracking-wider shrink-0 select-none">
+                                {sw.name}:
+                              </span>
+                              <div className="w-full inline-flex items-center px-2.5 py-1 text-sm font-mono font-bold rounded bg-[#10151f]/90 border border-[#2c3545] text-[#e1e6ed] min-w-0">
+                                <span className="truncate">
+                                  {renderColorizedText(currentLabel)}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        }
+
+                        const dropdownKey = `${module.instanceId}-sw-${sw.id}`;
+                        const isOpen = openDropdownKey === dropdownKey;
+
+                        return (
+                          <div key={sw.id} className="contents">
+                            <span
+                              className="text-xs font-mono text-[#ff6b00] font-semibold uppercase tracking-wider shrink-0 select-none"
+                              onClick={(e) => e.stopPropagation()}
+                              onMouseEnter={() => setControlHoverGlow(sw.id, true)}
+                              onMouseLeave={() => setControlHoverGlow(sw.id, false)}
+                            >
+                              {sw.name}:
+                            </span>
+                            <div
+                              className="relative min-w-0"
+                              data-dropdown-key={dropdownKey}
+                              onClick={(e) => e.stopPropagation()}
+                              onMouseEnter={() => setControlHoverGlow(sw.id, true)}
+                              onMouseLeave={() => setControlHoverGlow(sw.id, false)}
+                            >
+                              <button
+                                type="button"
+                                disabled={isLocked}
+                                onClick={(e) => togglePopover(e, dropdownKey)}
+                                className={`w-full inline-flex items-center justify-between gap-1.5 px-2.5 py-1 text-sm font-mono font-bold rounded bg-[#10151f]/90 border transition-all duration-150 cursor-pointer min-w-0 ${
+                                  isOpen
+                                    ? "border-[#ff6b00] shadow-[0_0_8px_rgba(255,107,0,0.3)] text-[#ff6b00]"
+                                    : "border-[#2c3545] hover:border-[#ff6b00]/70 text-[#e1e6ed]"
+                                } ${
+                                  isLocked
+                                    ? "opacity-60 cursor-not-allowed"
+                                    : ""
+                                }`}
+                              >
+                                <span className="truncate">
+                                  {renderColorizedText(currentLabel)}
+                                </span>
+                                <span className="text-[9px] text-[#ff6b00]/80 transition-transform duration-150 shrink-0">
+                                  {isOpen && isDropUp ? "▲" : "▼"}
+                                </span>
+                              </button>
+
+                              {isOpen && (
+                                <div
+                                  className={`modal-dropdown-menu modal-dropdown-popover absolute left-0 right-0 z-50 max-h-[190px] overflow-y-auto custom-scrollbar p-1.5 rounded-lg flex flex-col gap-0.5 ${
+                                    isDropUp
+                                      ? "bottom-[calc(100%+4px)]"
+                                      : "top-[calc(100%+4px)]"
+                                  }`}
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <div className="text-[10px] uppercase font-mono tracking-wider text-[#8a94a6] px-2 py-1 border-b border-white/5 mb-0.5 select-none flex items-center justify-between">
+                                    <span>{sw.name} Position</span>
+                                    <span className="text-[9px] text-[#6b7280]">
+                                      ({positions.length})
+                                    </span>
+                                  </div>
+                                  {positions.map((posLabel, posIdx) => {
+                                    const isPosSelected = activeIdx === posIdx;
+                                    return (
+                                      <button
+                                        key={`${posIdx}-${posLabel}`}
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          updateKnobValue?.(
+                                            module.instanceId,
+                                            sw.id,
+                                            posIdx
+                                          );
+                                          closePopover();
+                                        }}
+                                        className={`modal-dropdown-item w-full px-2.5 py-1.5 text-sm font-mono rounded-md cursor-pointer flex items-center justify-between text-left ${
+                                          isPosSelected ? "selected" : ""
+                                        }`}
+                                      >
+                                        <span className="truncate font-semibold">
+                                          {renderColorizedText(posLabel)}
+                                        </span>
+                                        {isPosSelected && (
+                                          <i className="bi bi-check-lg text-[#ff6b00] ml-1.5 shrink-0 text-sm font-bold" />
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+
                       {customControls.map((ctrl) => {
                         const isDropdown =
                           ctrl.controlSubtype === "dropdown" ||

@@ -2,7 +2,10 @@ import { useCallback } from "react";
 import { useModuleEditor } from "./useModuleEditor";
 import {
   MAX_FADER_SIZE,
+  MAX_SWITCH_SIZE,
   MIN_FADER_SIZE,
+  MIN_SWITCH_SIZE,
+  SLIDER_SWITCH_ASPECT,
   clampFaderPositionToContainer,
   getDefaultControlSize,
 } from "../utils/moduleCalibrationUtils";
@@ -145,12 +148,18 @@ export default function useControlGestures({
       const startDist = Math.hypot(e.clientX - centerX, e.clientY - centerY);
 
       const remScale = 16 / getRemInPixels();
+      const isSwitch = jackData.type === "switch";
+      const isSliderSwitch = isSwitch && jackData.switchStyle === "slider";
+      const isHorizSlider = isSliderSwitch && jackData.orientation === "horizontal";
+      const isVertSlider = isSliderSwitch && !isHorizSlider;
+      const minSize = isSwitch ? MIN_SWITCH_SIZE : 20;
+      const maxSize = isSwitch ? MAX_SWITCH_SIZE : 220;
 
       const onMouseMove = (moveEvent) => {
         const currentDist = Math.hypot(moveEvent.clientX - centerX, moveEvent.clientY - centerY);
         const distDiff = (currentDist - startDist) * remScale;
         const newDiameter = Math.round(initialSize + distDiff * 2);
-        const clampedSize = Math.max(20, Math.min(220, newDiameter));
+        const clampedSize = Math.max(minSize, Math.min(maxSize, newDiameter));
 
         if (clampedSize !== initialSize) {
           didResize = true;
@@ -158,8 +167,14 @@ export default function useControlGestures({
         finalSize = clampedSize;
 
         // Update visually in rem without touching React state during drag
-        knobEl.style.width = `${clampedSize / 16}rem`;
-        knobEl.style.height = `${clampedSize / 16}rem`;
+        const widthUnits = isVertSlider
+          ? clampedSize * SLIDER_SWITCH_ASPECT
+          : clampedSize;
+        const heightUnits = isHorizSlider
+          ? clampedSize * SLIDER_SWITCH_ASPECT
+          : clampedSize;
+        knobEl.style.width = `${widthUnits / 16}rem`;
+        knobEl.style.height = `${heightUnits / 16}rem`;
       };
 
       const onMouseUp = () => {

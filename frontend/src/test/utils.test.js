@@ -25,7 +25,13 @@ import {
   fitFaderSizeToContainer,
   resolveRecentControlSize,
   saveRecentControlSize,
-  formatFaderOrientation,
+  getCustomSwitchPositions,
+  getDefaultSwitchPositions,
+  getSwitchPositionFieldLabels,
+  resolveSwitchPositions,
+  resolveSwitchPositionIndex,
+  cycleSwitchPositionIndex,
+  getModuleSwitches,
   getControlScalePercent,
   getControlMatchPeers,
   sortRackModules,
@@ -214,9 +220,6 @@ describe("moduleCalibrationUtils", () => {
     expect(
       fitFaderSizeToContainer(290, { name: "Quadratt 1U", hp: 14, u: 1 }, 0)
     ).toBeLessThan(150);
-    expect(formatFaderOrientation(0)).toBe("VERTICAL");
-    expect(formatFaderOrientation(90)).toBe("HORIZONTAL");
-    expect(formatFaderOrientation(-45)).toBe("DIAGONAL (-45°)");
     expect(getControlScalePercent({ type: "fader", size: 112 })).toBe(100);
     expect(
       getControlMatchPeers({ id: "f1", type: "fader" }, [
@@ -330,5 +333,59 @@ describe("patchCableUtils", () => {
     expect(trajectories).toHaveLength(1);
     expect(trajectories[0].id).toBe("conn-1");
     expect(trajectories[0].d).toContain("M ");
+  });
+
+  it("resolves switch defaults, field labels, cycling, and subtitles", () => {
+    expect(getDefaultSwitchPositions("lever", "vertical", true)).toEqual([
+      "Up",
+      "Center",
+      "Down",
+    ]);
+    expect(getDefaultSwitchPositions("slider", "horizontal", true)).toEqual([
+      "Left",
+      "Right",
+    ]);
+    expect(getSwitchPositionFieldLabels("horizontal", 3)).toEqual([
+      "Left position",
+      "Center position",
+      "Right position",
+    ]);
+
+    const lever = {
+      id: "sw-1",
+      type: "switch",
+      name: "Algo",
+      switchStyle: "lever",
+      orientation: "vertical",
+      positions: ["VO", "", "PM"],
+    };
+    expect(resolveSwitchPositions(lever)).toEqual(["VO", "Center", "PM"]);
+    expect(resolveSwitchPositionIndex(lever, 99)).toBe(0);
+    expect(cycleSwitchPositionIndex(lever, 0)).toBe(1);
+    expect(cycleSwitchPositionIndex(lever, 2)).toBe(0);
+    expect(getCustomSwitchPositions(lever)).toEqual(["VO", "Center", "PM"]);
+
+    const slider = {
+      id: "sw-2",
+      type: "switch",
+      name: "Bypass",
+      switchStyle: "slider",
+      orientation: "horizontal",
+      positions: ["Off", "On"],
+    };
+    expect(cycleSwitchPositionIndex(slider, 0)).toBe(1);
+    expect(cycleSwitchPositionIndex(slider, 1)).toBe(0);
+    expect(getCustomSwitchPositions(slider)).toEqual(["Off", "On"]);
+    expect(
+      getCustomSwitchPositions({
+        type: "switch",
+        switchStyle: "slider",
+        orientation: "horizontal",
+        positions: ["Left", "Right"],
+      })
+    ).toEqual([]);
+    expect(
+      getModuleSwitches({ instanceId: "m1", calibration: { jacks: [lever, slider] } })
+    ).toHaveLength(2);
   });
 });

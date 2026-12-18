@@ -2,6 +2,7 @@ import { useState, useContext, useRef } from "react";
 import { ModalContext } from "../../context/ModalContext";
 import { RackContext } from "../../context/RackContext";
 import { useModuleEditor } from "../../hooks/useModuleEditor";
+import ColorKeywordTip from "../ui/ColorKeywordTip";
 import {
   resolveRecentControlSize,
   saveRecentControlSize,
@@ -435,6 +436,8 @@ export default function AddControlModal(props) {
             </div>
           </div>
         )}
+
+        {isCustom && <ColorKeywordTip />}
 
         {/* MODAL ACTIONS */}
         <div

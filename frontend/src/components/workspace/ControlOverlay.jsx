@@ -2,6 +2,7 @@ import { useRef } from "react";
 import JackControl from "../controls/JackControl";
 import RotaryControl from "../controls/RotaryControl";
 import FaderControl from "../controls/FaderControl";
+import SwitchControl from "../controls/SwitchControl";
 import useControlGestures from "../../hooks/useControlGestures";
 
 export default function ControlOverlay({ moduleData, selectedJackId, onSelectControl }) {
@@ -35,6 +36,7 @@ export default function ControlOverlay({ moduleData, selectedJackId, onSelectCon
 
         const isSelected = jack.id === selectedJackId;
         const isFader = jack.type === "fader";
+        const isSwitch = jack.type === "switch";
         const isRotary = jack.type === "knob" || jack.type === "attenuator";
 
         if (isFader) {
@@ -49,6 +51,23 @@ export default function ControlOverlay({ moduleData, selectedJackId, onSelectCon
               onMouseDown={(e) => handleDragMouseDown(e, jack)}
               onResizeMouseDown={handleFaderResizeMouseDown}
               onRotateMouseDown={handleFaderRotateMouseDown}
+              onMouseEnter={() => handleCardHover(jack.id, true)}
+              onMouseLeave={() => handleCardHover(jack.id, false)}
+            />
+          );
+        }
+
+        if (isSwitch) {
+          return (
+            <SwitchControl
+              key={jack.id}
+              jack={jack}
+              isSelected={isSelected}
+              isLocked={isLocked}
+              cursorClass={isLocked ? "cursor-pointer" : "cursor-grab"}
+              onClick={onSelectControl}
+              onMouseDown={(e) => handleDragMouseDown(e, jack)}
+              onResizeMouseDown={handleResizeMouseDown}
               onMouseEnter={() => handleCardHover(jack.id, true)}
               onMouseLeave={() => handleCardHover(jack.id, false)}
             />

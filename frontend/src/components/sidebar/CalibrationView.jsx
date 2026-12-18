@@ -4,13 +4,15 @@ import { ModalContext } from "../../context/ModalContext";
 import useSmartPopover from "../../hooks/useSmartPopover";
 import useScrollToSelectedCard from "../../hooks/useScrollToSelectedCard";
 import useInlineControlEdit from "../../hooks/useInlineControlEdit";
+import useControlSizeStepper from "../../hooks/useControlSizeStepper";
 import { useModuleEditor } from "../../hooks/useModuleEditor";
 import {
   CALIBRATION_CATEGORIES,
-  formatFaderOrientation,
   getCalibrationBadgeConfig,
   getControlMatchPeers,
   getControlScalePercent,
+  getControlSizeBounds,
+  getCustomSwitchPositions,
   getDefaultControlSize,
   getModuleCopyNumbers,
   setControlHoverGlow,
@@ -36,6 +38,11 @@ export default function CalibrationView({
   const { openModal } = useContext(ModalContext);
   const { commitCalibration, handleResizeControl, toggleCalibrationLock } =
     useModuleEditor();
+  const {
+    startHold: startSizeHold,
+    stopHold: stopSizeHold,
+    handleKeyDown: handleSizeKeyDown,
+  } = useControlSizeStepper(activeModule, handleResizeControl);
   const listRef = useRef(null);
 
   const {
@@ -63,7 +70,9 @@ export default function CalibrationView({
 
   const orderedEditableItems = useMemo(
     () =>
-      CALIBRATION_CATEGORIES.filter((cat) => cat.key !== "custom").flatMap(
+      CALIBRATION_CATEGORIES.filter(
+        (cat) => cat.key !== "custom" && cat.key !== "switch"
+      ).flatMap(
         (cat) => sortControlsByName(jacks.filter(cat.filter))
       ),
     [jacks]
@@ -165,12 +174,14 @@ export default function CalibrationView({
                       isRotary,
                       isAtten,
                       isFader,
+                      isSwitch,
                       isCustom,
                     } = getCalibrationBadgeConfig(item, cat);
 
                     const scalePercent = getControlScalePercent(item);
                     const matchPeers = getControlMatchPeers(item, jacks);
-                    const isEditing = !isCustom && inlineEdit.editingId === item.id;
+                    const isModalEdited = isCustom || isSwitch;
+                    const isEditing = !isModalEdited && inlineEdit.editingId === item.id;
 
                     return (
                       <div
@@ -182,7 +193,10 @@ export default function CalibrationView({
                           }
                         }}
                         onDoubleClick={() => {
-                          if (!isLocked && !isCustom) {
+                          if (isLocked) return;
+                          if (isSwitch) {
+                            openModal("editSwitch", { item });
+                          } else if (!isCustom) {
                             inlineEdit.startEditing(item);
                           }
                         }}
@@ -259,13 +273,27 @@ export default function CalibrationView({
                                   {renderColorizedText(item.name)}
                                 </span>
                               )}
-                              {isFader ? (
-                                <span className="card-meta truncate block uppercase">
-                                  {formatFaderOrientation(item.rotation)}
-                                </span>
+                              {isSwitch ? (
+                                (() => {
+                                  const customPos = getCustomSwitchPositions(item);
+                                  if (customPos.length === 0) return null;
+                                  return (
+                                    <div className="flex flex-col gap-0.5 mt-0.5">
+                                      {customPos.map((posLabel, idx) => (
+                                        <span
+                                          key={idx}
+                                          className="card-meta block leading-snug break-words [overflow-wrap:anywhere]"
+                                        >
+                                          {renderColorizedText(posLabel)}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  );
+                                })()
                               ) : (
                                 item.signalType &&
                                 !isRotary &&
+                                !isFader &&
                                 !isCustom && (
                                   <span className="card-meta truncate block uppercase">
                                     {item.signalType === "both"
@@ -286,6 +314,8 @@ export default function CalibrationView({
                                   e.stopPropagation();
                                   if (isCustom) {
                                     openModal("editControl", { item });
+                                  } else if (isSwitch) {
+                                    openModal("editSwitch", { item });
                                   } else {
                                     inlineEdit.startEditing(item);
                                   }
@@ -293,6 +323,8 @@ export default function CalibrationView({
                                 title={
                                   isCustom
                                     ? "Edit Custom Parameter"
+                                    : isSwitch
+                                    ? "Edit Switch"
                                     : "Edit Control (or Double-Click Card)"
                                 }
                               >
@@ -315,12 +347,66 @@ export default function CalibrationView({
                         )}
 
                         {/* Match size/length */}
-                        {(isRotary || isFader) && isSelected && !isEditing && !isLocked && (
-                          <div className="calibration-match-bar">
-                            <span className="calibration-match-scale">
-                              {isFader ? "Length:" : "Scale:"}{" "}
-                              <strong>{scalePercent}%</strong>
-                            </span>
+                        {(isRotary || isFader || isSwitch) && isSelected && !isEditing && !isLocked && (() => {
+                          const currentSize =
+                            Number(item.size) || getDefaultControlSize(item.type);
+                          const { min: minSize, max: maxSize } = getControlSizeBounds(
+                            item,
+                            activeModule
+                          );
+
+                          return (
+                          <div
+                            className="calibration-match-bar"
+                            onDoubleClick={(e) => e.stopPropagation()}
+                          >
+                            <div
+                              className="calibration-scale-group"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <span className="calibration-match-scale">
+                                {isFader ? "Length:" : "Scale:"}{" "}
+                                <strong>{scalePercent}%</strong>
+                              </span>
+                              <div className="calibration-scale-steppers">
+                                <button
+                                  type="button"
+                                  className="calibration-scale-step-btn"
+                                  disabled={currentSize <= minSize}
+                                  onMouseDown={(e) => startSizeHold(item, -1, e)}
+                                  onMouseLeave={stopSizeHold}
+                                  onKeyDown={(e) => handleSizeKeyDown(item, -1, e)}
+                                  title={
+                                    isFader
+                                      ? "Decrease Length (Hold to repeat, Shift for larger step)"
+                                      : "Decrease Size (Hold to repeat, Shift for larger step)"
+                                  }
+                                  aria-label={
+                                    isFader ? "Decrease Length" : "Decrease Size"
+                                  }
+                                >
+                                  ▼
+                                </button>
+                                <button
+                                  type="button"
+                                  className="calibration-scale-step-btn"
+                                  disabled={currentSize >= maxSize}
+                                  onMouseDown={(e) => startSizeHold(item, 1, e)}
+                                  onMouseLeave={stopSizeHold}
+                                  onKeyDown={(e) => handleSizeKeyDown(item, 1, e)}
+                                  title={
+                                    isFader
+                                      ? "Increase Length (Hold to repeat, Shift for larger step)"
+                                      : "Increase Size (Hold to repeat, Shift for larger step)"
+                                  }
+                                  aria-label={
+                                    isFader ? "Increase Length" : "Increase Size"
+                                  }
+                                >
+                                  ▲
+                                </button>
+                              </div>
+                            </div>
                             {matchPeers.length > 0 && (
                               <div
                                 className="relative"
@@ -386,7 +472,8 @@ export default function CalibrationView({
                               </div>
                             )}
                           </div>
-                        )}
+                          );
+                        })()}
                       </div>
                     );
                   })}
