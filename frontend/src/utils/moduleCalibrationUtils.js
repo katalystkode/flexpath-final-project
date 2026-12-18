@@ -1,3 +1,11 @@
+import {
+  HP_REM,
+  RACK_MANAGER_3U_HEIGHT_REM,
+  ROW_HEIGHT_3U_REM,
+  getRackManagerFaceplateHeightRem,
+  getRemInPixels,
+} from "./patchLayoutUtils";
+
 // MODULE CALIBRATION UTILITIES
 // Utilities for identifying matching module models and synchronizing calibration across duplicates.
 
@@ -163,6 +171,13 @@ export const CALIBRATION_CATEGORIES = [
     filter: (i) => i.type === "knob" || i.type === "attenuator",
   },
   {
+    key: "fader",
+    label: "Faders",
+    headerColorClass: "text-[#c04dff]",
+    pillClass: "jack-type-pill--fader",
+    filter: (i) => i.type === "fader",
+  },
+  {
     key: "custom",
     label: "Custom Parameters",
     headerColorClass: "text-[#bf55ec]",
@@ -177,6 +192,7 @@ Resolves badge label and pill CSS class for a calibrated control item.
 export function getCalibrationBadgeConfig(item, category) {
   const isRotary = item.type === "knob" || item.type === "attenuator";
   const isAtten = item.type === "attenuator";
+  const isFader = item.type === "fader";
   const isCustom = item.type === "custom";
 
   let badgeLabel = item.type.toUpperCase();
@@ -187,11 +203,14 @@ export function getCalibrationBadgeConfig(item, category) {
     if (isAtten) {
       pillClass = "jack-type-pill--atten";
     }
+  } else if (isFader) {
+    badgeLabel = "FADER";
+    pillClass = "jack-type-pill--fader";
   } else if (isCustom) {
     badgeLabel = (item.name || item.controlSubtype || "CUSTOM").toUpperCase();
   }
 
-  return { badgeLabel, pillClass, isRotary, isAtten, isCustom };
+  return { badgeLabel, pillClass, isRotary, isAtten, isFader, isCustom };
 }
 
 /*
@@ -256,6 +275,319 @@ export function setControlHoverGlow(jackId, isHovering) {
     `.jack-wrapper[data-jack-id="${jackId}"]`
   );
   jackEl?.classList.toggle("svg-hover-glow", Boolean(isHovering));
+}
+
+export const MIN_FADER_SIZE = 32;
+export const MAX_FADER_SIZE = 300;
+
+export const CONTROL_SIZE_DEFAULTS = {
+  knob: 96,
+  attenuator: 32,
+  fader: 112,
+};
+
+const CONTROL_SIZE_STORAGE_KEYS = {
+  knob: "last_knob_size",
+  attenuator: "last_attenuator_size",
+  fader: "last_fader_size",
+};
+
+// Bounding-box offsets (in rem) from a fader's center, including Rotate and Resize handles
+export function getFaderBoundsOffsetsRem(sizeUnits, rotationDeg = 0) {
+  const faderLenRem = Math.max(
+    MIN_FADER_SIZE / 16,
+    (Number(sizeUnits) || CONTROL_SIZE_DEFAULTS.fader) / 16
+  );
+  const halfLen = faderLenRem / 2;
+  const topReach = halfLen + 1.85;
+  const bottomReach = halfLen + 1.7;
+  const bodyHalfW = 0.95;
+  const handleHalfW = 0.75;
+
+  const cornersRem = [
+    [-bodyHalfW, -halfLen],
+    [bodyHalfW, -halfLen],
+    [-bodyHalfW, halfLen],
+    [bodyHalfW, halfLen],
+    [-handleHalfW, -topReach],
+    [handleHalfW, -topReach],
+    [-handleHalfW, bottomReach],
+    [handleHalfW, bottomReach],
+  ];
+
+  const rad = ((Number(rotationDeg) || 0) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+
+  let minOffsetXRem = Infinity;
+  let maxOffsetXRem = -Infinity;
+  let minOffsetYRem = Infinity;
+  let maxOffsetYRem = -Infinity;
+
+  for (const [lx, ly] of cornersRem) {
+    const rx = lx * cos - ly * sin;
+    const ry = lx * sin + ly * cos;
+    if (rx < minOffsetXRem) minOffsetXRem = rx;
+    if (rx > maxOffsetXRem) maxOffsetXRem = rx;
+    if (ry < minOffsetYRem) minOffsetYRem = ry;
+    if (ry > maxOffsetYRem) maxOffsetYRem = ry;
+  }
+
+  return { minOffsetXRem, maxOffsetXRem, minOffsetYRem, maxOffsetYRem };
+}
+
+// Measures faceplate and editor container padding in rem, falling back to module HP/U dimensions
+function resolveEditorContainerBoundsRem(module = null, overlayEl = null) {
+  const resolvedOverlay =
+    overlayEl ||
+    (typeof document !== "undefined"
+      ? document.getElementById("jack-overlay-layer")
+      : null);
+  const containerEl =
+    resolvedOverlay?.closest?.("#module-editor-container") ||
+    resolvedOverlay?.closest?.(".editor-container") ||
+    (typeof document !== "undefined"
+      ? document.getElementById("module-editor-container")
+      : null);
+
+  if (resolvedOverlay && containerEl) {
+    const rect = resolvedOverlay.getBoundingClientRect();
+    const containerRect = containerEl.getBoundingClientRect();
+    if (
+      rect.width > 0 &&
+      rect.height > 0 &&
+      containerRect.width > 0 &&
+      containerRect.height > 0
+    ) {
+      const zoomScale =
+        resolvedOverlay.offsetWidth > 0
+          ? rect.width / resolvedOverlay.offsetWidth
+          : 1;
+      const pxPerRem = getRemInPixels() * (zoomScale || 1);
+      return {
+        faceplateWRem: rect.width / pxPerRem,
+        faceplateHRem: rect.height / pxPerRem,
+        padLeftRem: (rect.left - containerRect.left) / pxPerRem,
+        padRightRem: (containerRect.right - rect.right) / pxPerRem,
+        padTopRem: (rect.top - containerRect.top) / pxPerRem,
+        padBottomRem: (containerRect.bottom - rect.bottom) / pxPerRem,
+      };
+    }
+  }
+
+  return {
+    faceplateWRem:
+      (Number(module?.hp) || 10) *
+      HP_REM *
+      (RACK_MANAGER_3U_HEIGHT_REM / ROW_HEIGHT_3U_REM),
+    faceplateHRem: getRackManagerFaceplateHeightRem(module),
+    padLeftRem: 2.125,
+    padRightRem: 2.125,
+    padTopRem: 1.5,
+    padBottomRem: 1.5,
+  };
+}
+
+// Clamps fader (x%, y%) coordinates so the fader and its handles stay inside the editor container
+export function clampFaderPositionToContainer(
+  desiredXPercent,
+  desiredYPercent,
+  jack,
+  module = null,
+  overlayEl = null
+) {
+  const { minOffsetXRem, maxOffsetXRem, minOffsetYRem, maxOffsetYRem } =
+    getFaderBoundsOffsetsRem(jack?.size, jack?.rotation);
+  const {
+    faceplateWRem,
+    faceplateHRem,
+    padLeftRem,
+    padRightRem,
+    padTopRem,
+    padBottomRem,
+  } = resolveEditorContainerBoundsRem(module, overlayEl);
+
+  const desiredXRem = (desiredXPercent / 100) * faceplateWRem;
+  const desiredYRem = (desiredYPercent / 100) * faceplateHRem;
+
+  const minXRem = -padLeftRem - minOffsetXRem;
+  const maxXRem = faceplateWRem + padRightRem - maxOffsetXRem;
+  const minYRem = -padTopRem - minOffsetYRem;
+  const maxYRem = faceplateHRem + padBottomRem - maxOffsetYRem;
+
+  const clampedXRem =
+    minXRem <= maxXRem
+      ? Math.max(minXRem, Math.min(maxXRem, desiredXRem))
+      : (minXRem + maxXRem) / 2;
+  const clampedYRem =
+    minYRem <= maxYRem
+      ? Math.max(minYRem, Math.min(maxYRem, desiredYRem))
+      : (minYRem + maxYRem) / 2;
+
+  return {
+    x: Number(((clampedXRem / faceplateWRem) * 100).toFixed(2)),
+    y: Number(((clampedYRem / faceplateHRem) * 100).toFixed(2)),
+  };
+}
+
+// Shrinks a fader length if needed so the fader and its handles fit inside the editor container
+export function fitFaderSizeToContainer(
+  candidateSize,
+  module = null,
+  rotationDeg = 0,
+  xPercent = 50,
+  yPercent = 50
+) {
+  const clampedCandidate = Math.max(
+    MIN_FADER_SIZE,
+    Math.min(MAX_FADER_SIZE, Math.round(Number(candidateSize) || CONTROL_SIZE_DEFAULTS.fader))
+  );
+
+  if (
+    !module &&
+    (typeof document === "undefined" ||
+      !document.getElementById("module-editor-container"))
+  ) {
+    return clampedCandidate;
+  }
+
+  const {
+    faceplateWRem,
+    faceplateHRem,
+    padLeftRem,
+    padRightRem,
+    padTopRem,
+    padBottomRem,
+  } = resolveEditorContainerBoundsRem(module);
+
+  const cxRem = (xPercent / 100) * faceplateWRem;
+  const cyRem = (yPercent / 100) * faceplateHRem;
+  const insetMarginRem = 0.25;
+
+  const maxLeft = Math.max(0, cxRem + padLeftRem - insetMarginRem);
+  const maxRight = Math.max(0, faceplateWRem - cxRem + padRightRem - insetMarginRem);
+  const maxTop = Math.max(0, cyRem + padTopRem - insetMarginRem);
+  const maxBottom = Math.max(0, faceplateHRem - cyRem + padBottomRem - insetMarginRem);
+
+  const fitsAtSize = (size) => {
+    const { minOffsetXRem, maxOffsetXRem, minOffsetYRem, maxOffsetYRem } =
+      getFaderBoundsOffsetsRem(size, rotationDeg);
+    return (
+      -minOffsetXRem <= maxLeft &&
+      maxOffsetXRem <= maxRight &&
+      -minOffsetYRem <= maxTop &&
+      maxOffsetYRem <= maxBottom
+    );
+  };
+
+  if (fitsAtSize(clampedCandidate)) {
+    return clampedCandidate;
+  }
+
+  for (let s = clampedCandidate - 1; s >= MIN_FADER_SIZE; s--) {
+    if (fitsAtSize(s)) {
+      return s;
+    }
+  }
+
+  return MIN_FADER_SIZE;
+}
+
+// Default control size (16 units = 1rem)
+export function getDefaultControlSize(type) {
+  return CONTROL_SIZE_DEFAULTS[type] || CONTROL_SIZE_DEFAULTS.knob;
+}
+
+// Resolves initial control size from existing siblings or localStorage
+export function resolveRecentControlSize(
+  type,
+  moduleJacks = [],
+  existingItem = null,
+  fitOptions = null
+) {
+  const finalizeSize = (val) => {
+    if (type !== "fader" || !fitOptions) return val;
+    return fitFaderSizeToContainer(
+      val,
+      fitOptions.module,
+      fitOptions.rotation ?? 0,
+      fitOptions.x ?? 50,
+      fitOptions.y ?? 50
+    );
+  };
+
+  if (existingItem?.type === type && typeof existingItem.size === "number") {
+    return finalizeSize(existingItem.size);
+  }
+
+  for (let i = (moduleJacks || []).length - 1; i >= 0; i--) {
+    if (moduleJacks[i]?.type === type && typeof moduleJacks[i].size === "number") {
+      return finalizeSize(moduleJacks[i].size);
+    }
+  }
+
+  const storageKey = CONTROL_SIZE_STORAGE_KEYS[type];
+  if (storageKey) {
+    try {
+      const stored = Number(localStorage.getItem(storageKey));
+      if (stored && !Number.isNaN(stored)) {
+        if (type === "fader") {
+          return finalizeSize(Math.max(MIN_FADER_SIZE, Math.min(MAX_FADER_SIZE, stored)));
+        }
+        if (type === "knob" && stored < 64) return CONTROL_SIZE_DEFAULTS.knob;
+        return stored;
+      }
+    } catch (e) {
+      console.error("Failed to read recent control size from localStorage:", e);
+    }
+  }
+
+  return finalizeSize(getDefaultControlSize(type));
+}
+
+// Saves a resized control's size to localStorage as the default for new controls of that type
+export function saveRecentControlSize(type, size) {
+  const storageKey = CONTROL_SIZE_STORAGE_KEYS[type];
+  if (!storageKey || typeof size !== "number") return;
+  try {
+    localStorage.setItem(storageKey, String(size));
+  } catch (e) {
+    console.error("Failed to save recent control size to localStorage:", e);
+  }
+}
+
+// Formats a fader's rotation angle into a human-readable sidebar subtitle
+export function formatFaderOrientation(rotation) {
+  const angle = typeof rotation === "number" ? rotation : 0;
+  if (angle === 0) return "VERTICAL";
+  if (Math.abs(angle) === 90) return "HORIZONTAL";
+  return `DIAGONAL (${angle}°)`;
+}
+
+// Calculates a rotary or fader control's display scale percentage
+export function getControlScalePercent(item) {
+  const type = item?.type;
+  const currentSize = Number(item?.size) || getDefaultControlSize(type);
+  const baseline = type === "fader" ? CONTROL_SIZE_DEFAULTS.fader : 84;
+  return Math.round((currentSize / baseline) * 100);
+}
+
+// Returns sibling controls on the same module for size/length matching
+export function getControlMatchPeers(item, jacks = []) {
+  if (!item) return [];
+  if (item.type === "knob" || item.type === "attenuator") {
+    return sortControlsByName(
+      jacks.filter(
+        (j) => (j.type === "knob" || j.type === "attenuator") && j.id !== item.id
+      )
+    );
+  }
+  if (item.type === "fader") {
+    return sortControlsByName(
+      jacks.filter((j) => j.type === "fader" && j.id !== item.id)
+    );
+  }
+  return [];
 }
 
 export const GLOBAL_CALIBRATION_ADMIN = "kaotic";
@@ -332,9 +664,16 @@ export function persistGlobalAdminCalibrations(items = [], onlyIfRicher = false)
   const merged = readGlobalAdminCalibrations();
   items.forEach((item) => {
     const key = getModuleKey(item);
+    if (!key) return;
     const count = getCalibrationControlCount(item?.calibration);
-    if (!key || count === 0) return;
-    if (!onlyIfRicher || count > getCalibrationControlCount(merged[key])) {
+
+    // Admin's own rack wins, so an empty calibration removes the cache entry
+    if (!onlyIfRicher) {
+      if (count === 0) delete merged[key];
+      else merged[key] = item.calibration;
+      return;
+    }
+    if (count > getCalibrationControlCount(merged[key])) {
       merged[key] = item.calibration;
     }
   });

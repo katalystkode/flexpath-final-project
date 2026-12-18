@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import useUndoRedo from "../hooks/useUndoRedo";
@@ -15,7 +16,12 @@ import useWorkspacePan from "../hooks/useWorkspacePan";
 import usePasswordChange from "../hooks/usePasswordChange";
 import useConnectionForm from "../hooks/useConnectionForm";
 import useInlineControlEdit from "../hooks/useInlineControlEdit";
-import { useActiveRack } from "../hooks/useActiveRack";
+import useFaderSlideGesture from "../hooks/useFaderSlideGesture";
+import useControlKeyboardNudge from "../hooks/useControlKeyboardNudge";
+import { useActiveRack, RACK_SYNC_DEBOUNCE_MS } from "../hooks/useActiveRack";
+import { AuthProvider } from "../context/AuthContext";
+import { DataContext } from "../context/DataContext";
+import { RackContext, RackProvider } from "../context/RackContext";
 import { usePatchStudio } from "../hooks/usePatchStudio";
 import {
   usePatchStorage,
@@ -563,13 +569,233 @@ describe("Custom Hooks Suite", () => {
 
     rerender({ mod: activeMod });
     act(() => {
-      result.current.setDraftType("knob");
+      result.current.setDraftType("fader");
+      result.current.setDraftRotation(45);
     });
     act(() => {
       result.current.saveEditing(0);
     });
-    expect(activeMod.calibration.jacks[1].type).toBe("knob");
+    expect(activeMod.calibration.jacks[1].type).toBe("fader");
+    expect(activeMod.calibration.jacks[1].rotation).toBe(45);
     expect(typeof activeMod.calibration.jacks[1].size).toBe("number");
     expect(result.current.editingId).toBeNull();
+  });
+
+  it("useFaderSlideGesture slides rotated faders and resets to center on double-click", () => {
+    const onUpdateKnobValue = vi.fn();
+    const mod = {
+      instanceId: "pizza-1",
+      knobValues: { "f-1": 20 },
+    };
+    const fader = { id: "f-1", name: "Shape", type: "fader", rotation: 45, size: 112 };
+
+    const { result } = renderHook(() =>
+      useFaderSlideGesture({
+        module: mod,
+        isConnectionsLocked: false,
+        onUpdateKnobValue,
+      })
+    );
+
+    const wrapper = document.createElement("div");
+    const travel = document.createElement("div");
+    travel.className = "fader-cap-travel";
+    const cap = document.createElement("div");
+    cap.setAttribute("data-fader-cap", "true");
+    travel.appendChild(cap);
+    wrapper.appendChild(travel);
+
+    act(() => {
+      result.current.handleFaderMouseDown(
+        {
+          clientX: 100,
+          clientY: 100,
+          currentTarget: wrapper,
+          preventDefault: vi.fn(),
+          stopPropagation: vi.fn(),
+        },
+        fader
+      );
+      window.dispatchEvent(
+        new MouseEvent("mousemove", { clientX: 140, clientY: 60 })
+      );
+      window.dispatchEvent(new MouseEvent("mouseup"));
+    });
+
+    expect(onUpdateKnobValue).toHaveBeenCalledWith(
+      "pizza-1",
+      "f-1",
+      expect.any(Number)
+    );
+
+    act(() => {
+      result.current.handleFaderDoubleClick(
+        { preventDefault: vi.fn(), stopPropagation: vi.fn() },
+        fader
+      );
+    });
+    expect(onUpdateKnobValue).toHaveBeenLastCalledWith("pizza-1", "f-1", 0);
+  });
+
+  it("useControlKeyboardNudge records 1 Undo per tap, 1 Undo per held glide, and debounces backend writes by 1500ms", async () => {
+    vi.useFakeTimers();
+    const putCalls = [];
+    globalThis.fetch = vi.fn(async (url, opts = {}) => {
+      if (opts.method === "PUT" || opts.method === "POST") {
+        putCalls.push({ url: String(url), method: opts.method });
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => [],
+        text: async () => "{}",
+      };
+    });
+
+    localStorage.setItem(
+      "eurorack_current_user",
+      JSON.stringify({ username: "kayla", role: "USER" })
+    );
+
+    const catalog = [
+      { id: 10, name: "Pizza", brand: "Bastl", hp: 8, u: 3 },
+    ];
+
+    function NudgeHarness() {
+      const rack = useContext(RackContext);
+      useControlKeyboardNudge({
+        activeModule: rack.activeModule,
+        selectedJackId: "f-pizza",
+        isRackLocked: false,
+        isModalOpen: false,
+      });
+      return rack;
+    }
+
+    const { result } = renderHook(() => NudgeHarness(), {
+      wrapper: ({ children }) => (
+        <AuthProvider>
+          <DataContext.Provider value={{ allModules: catalog }}>
+            <RackProvider>{children}</RackProvider>
+          </DataContext.Provider>
+        </AuthProvider>
+      ),
+    });
+
+    act(() => {
+      const added = result.current.addModuleToRack({
+        ...catalog[0],
+        calibration: {
+          isLocked: false,
+          jacks: [
+            { id: "f-pizza", name: "Shape", type: "fader", x: 50, y: 50, size: 80, rotation: 45 },
+          ],
+          customControls: [],
+        },
+      });
+      result.current.setActiveModule(added);
+    });
+
+    // Clear initial add sync
+    await act(async () => {
+      vi.advanceTimersByTime(RACK_SYNC_DEBOUNCE_MS + 50);
+    });
+    putCalls.length = 0;
+
+    // Two distinct taps
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", repeat: false, bubbles: true })
+      );
+    });
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", repeat: false, bubbles: true })
+      );
+    });
+
+    expect(result.current.activeModule.calibration.jacks[0].x).toBe(50.5);
+    expect(putCalls).toHaveLength(0);
+
+    act(() => {
+      result.current.undoAction();
+    });
+    expect(result.current.activeModule.calibration.jacks[0].x).toBe(50.25);
+
+    // Held key glide
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", repeat: false, bubbles: true })
+      );
+    });
+    for (let i = 0; i < 3; i++) {
+      act(() => {
+        window.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowDown", repeat: true, bubbles: true })
+        );
+      });
+    }
+    expect(result.current.activeModule.calibration.jacks[0].y).toBe(51);
+
+    act(() => {
+      result.current.undoAction();
+    });
+    expect(result.current.activeModule.calibration.jacks[0].y).toBe(50);
+    expect(putCalls).toHaveLength(0);
+
+    await act(async () => {
+      vi.advanceTimersByTime(RACK_SYNC_DEBOUNCE_MS + 50);
+    });
+    expect(putCalls).toHaveLength(1);
+
+    vi.useRealTimers();
+  });
+
+  it("useControlKeyboardNudge ignores keystrokes typed inside input fields", () => {
+    const setActiveRack = vi.fn();
+    const mod = {
+      instanceId: "m-1",
+      username: "kayla",
+      calibration: {
+        isLocked: false,
+        jacks: [{ id: "j-1", name: "In", type: "input", x: 40, y: 40 }],
+        customControls: [],
+      },
+    };
+    renderHook(
+      () =>
+        useControlKeyboardNudge({
+          activeModule: mod,
+          selectedJackId: "j-1",
+          isRackLocked: false,
+          isModalOpen: false,
+        }),
+      {
+        wrapper: ({ children }) => (
+          <AuthProvider>
+            <RackContext.Provider
+              value={{
+                activeModule: mod,
+                setActiveRack,
+                setActiveModule: vi.fn(),
+                isEditingForeign: false,
+              }}
+            >
+              {children}
+            </RackContext.Provider>
+          </AuthProvider>
+        ),
+      }
+    );
+
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    act(() => {
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })
+      );
+    });
+    expect(setActiveRack).not.toHaveBeenCalled();
+    document.body.removeChild(input);
   });
 });

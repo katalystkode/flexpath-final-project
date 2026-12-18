@@ -8,8 +8,9 @@ export const ROW_CAPACITY_HP = 104;
 
 // Relative units (rem)
 export const HP_REM = 1.0625; // 1 HP = 17px / 16px = 1.0625rem
-const ROW_HEIGHT_3U_REM = 26.875; // Standard 430px Eurorack 3U row height = 26.875rem
+export const ROW_HEIGHT_3U_REM = 26.875; // Standard 430px Eurorack 3U row height = 26.875rem
 const ROW_HEIGHT_1U_REM = ROW_HEIGHT_3U_REM / 3; // 1U row is 1/3 the height of a 3U row (~8.9583rem)
+export const RACK_MANAGER_3U_HEIGHT_REM = 29;
 export const ROW_WIDTH_REM = ROW_CAPACITY_HP * HP_REM; // 110.5rem (104 HP)
 
 // Determines whether a module is 1U or 3U (defaults to 3U)
@@ -20,6 +21,13 @@ export function getModuleU(module) {
   if (typeof module.name === "string" && /\b1u\b/i.test(module.name)) return 1;
   if (typeof module.id === "string" && /-1u\b/i.test(module.id)) return 1;
   return 3;
+}
+
+// Returns the rem height for a 1U or 3U faceplate in Rack Manager
+export function getRackManagerFaceplateHeightRem(module) {
+  return getModuleU(module) === 1
+    ? RACK_MANAGER_3U_HEIGHT_REM / 3
+    : RACK_MANAGER_3U_HEIGHT_REM;
 }
 
 // Returns the rem height for a 1U or 3U row

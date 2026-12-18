@@ -7,7 +7,11 @@ import useInlineControlEdit from "../../hooks/useInlineControlEdit";
 import { useModuleEditor } from "../../hooks/useModuleEditor";
 import {
   CALIBRATION_CATEGORIES,
+  formatFaderOrientation,
   getCalibrationBadgeConfig,
+  getControlMatchPeers,
+  getControlScalePercent,
+  getDefaultControlSize,
   getModuleCopyNumbers,
   setControlHoverGlow,
   sortControlsByName,
@@ -30,7 +34,7 @@ export default function CalibrationView({
     setSelectedJackId,
   } = useContext(RackContext);
   const { openModal } = useContext(ModalContext);
-  const { commitCalibration, handleResizeKnob, toggleCalibrationLock } =
+  const { commitCalibration, handleResizeControl, toggleCalibrationLock } =
     useModuleEditor();
   const listRef = useRef(null);
 
@@ -134,7 +138,8 @@ export default function CalibrationView({
             No controls added yet.
             <br />
             Click <strong>+ Input</strong>, <strong>+ Output</strong>,{" "}
-            <strong>+ Knob</strong>, or <strong>+ Custom</strong>.
+            <strong>+ Knob</strong>, <strong>+ Fader</strong>, or{" "}
+            <strong>+ Custom</strong>.
           </div>
         ) : (
           CALIBRATION_CATEGORIES.map((cat) => {
@@ -159,22 +164,12 @@ export default function CalibrationView({
                       pillClass,
                       isRotary,
                       isAtten,
+                      isFader,
                       isCustom,
                     } = getCalibrationBadgeConfig(item, cat);
 
-                    const currentSize =
-                      item.size || (isAtten ? 64 : isRotary ? 96 : 78);
-                    const scalePercent = Math.round((currentSize / 84) * 100);
-                    const otherRotaries = isRotary
-                      ? sortControlsByName(
-                          jacks.filter(
-                            (j) =>
-                              (j.type === "knob" || j.type === "attenuator") &&
-                              j.id !== item.id
-                          )
-                        )
-                      : [];
-
+                    const scalePercent = getControlScalePercent(item);
+                    const matchPeers = getControlMatchPeers(item, jacks);
                     const isEditing = !isCustom && inlineEdit.editingId === item.id;
 
                     return (
@@ -206,6 +201,8 @@ export default function CalibrationView({
                             setDraftType={inlineEdit.setDraftType}
                             draftSignal={inlineEdit.draftSignal}
                             setDraftSignal={inlineEdit.setDraftSignal}
+                            draftRotation={inlineEdit.draftRotation}
+                            setDraftRotation={inlineEdit.setDraftRotation}
                             onSave={inlineEdit.saveEditing}
                             onCancel={inlineEdit.cancelEditing}
                           />
@@ -262,12 +259,20 @@ export default function CalibrationView({
                                   {renderColorizedText(item.name)}
                                 </span>
                               )}
-                              {item.signalType && !isRotary && !isCustom && (
+                              {isFader ? (
                                 <span className="card-meta truncate block uppercase">
-                                  {item.signalType === "both"
-                                    ? "AUDIO/CV SIGNAL"
-                                    : `${item.signalType} SIGNAL`}
+                                  {formatFaderOrientation(item.rotation)}
                                 </span>
+                              ) : (
+                                item.signalType &&
+                                !isRotary &&
+                                !isCustom && (
+                                  <span className="card-meta truncate block uppercase">
+                                    {item.signalType === "both"
+                                      ? "AUDIO/CV SIGNAL"
+                                      : `${item.signalType} SIGNAL`}
+                                  </span>
+                                )
                               )}
                             </div>
                           </div>
@@ -309,16 +314,14 @@ export default function CalibrationView({
                         </div>
                         )}
 
-                        {/* MATCH SIZE OF KNOB FEATURE */}
-                        {isRotary && isSelected && !isEditing && !isLocked && (
-                          <div className="flex items-center justify-between w-full mt-[8px] pt-[8px] border-t border-dashed border-[rgba(255,255,255,0.1)]">
-                            <span className="text-[0.85rem] text-[#94a3b8] font-medium">
-                              Scale:{" "}
-                              <strong className="text-[#f1f5f9] font-bold">
-                                {scalePercent}%
-                              </strong>
+                        {/* Match size/length */}
+                        {(isRotary || isFader) && isSelected && !isEditing && !isLocked && (
+                          <div className="calibration-match-bar">
+                            <span className="calibration-match-scale">
+                              {isFader ? "Length:" : "Scale:"}{" "}
+                              <strong>{scalePercent}%</strong>
                             </span>
-                            {otherRotaries.length > 0 && (
+                            {matchPeers.length > 0 && (
                               <div
                                 className="relative"
                                 data-match-dropdown={item.id}
@@ -327,14 +330,12 @@ export default function CalibrationView({
                                 <button
                                   type="button"
                                   onClick={(e) => togglePopover(e, item.id)}
-                                  className={`flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-mono font-semibold transition-all duration-150 cursor-pointer ${
-                                    openMatchDropdownId === item.id
-                                      ? "bg-[#18202c] border border-[#00ffc4] text-[#00ffc4] shadow-[0_0_8px_rgba(0,255,196,0.3)]"
-                                      : "bg-[#18202c] hover:bg-[#202938] border border-[#2e3b4e] hover:border-[#00ffc4]/60 text-[#94a3b8] hover:text-[#e2e8f0]"
+                                  className={`calibration-match-btn ${
+                                    openMatchDropdownId === item.id ? "active" : ""
                                   }`}
                                 >
-                                  <span>MATCH SIZE</span>
-                                  <span className="text-[8px] text-[#00ffc4] transition-transform duration-150">
+                                  <span>{isFader ? "MATCH LENGTH" : "MATCH SIZE"}</span>
+                                  <span className="calibration-match-caret">
                                     {openMatchDropdownId === item.id && isDropUp
                                       ? "▲"
                                       : "▼"}
@@ -343,43 +344,39 @@ export default function CalibrationView({
 
                                 {openMatchDropdownId === item.id && (
                                   <div
-                                    className={`absolute right-0 z-50 min-w-[180px] max-w-[260px] max-h-[190px] overflow-y-auto custom-scrollbar p-1 bg-[#18202c]/98 border border-[#00ffc4]/60 rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.92),0_0_12px_rgba(0,255,196,0.22)] backdrop-blur-2xl flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-100 ${
+                                    className={`calibration-match-popover custom-scrollbar ${
                                       isDropUp
-                                        ? "bottom-[calc(100%+4px)]"
-                                        : "top-[calc(100%+4px)]"
+                                        ? "calibration-match-popover--up"
+                                        : "calibration-match-popover--down"
                                     }`}
                                     onClick={(e) => e.stopPropagation()}
                                   >
-                                    <div className="text-[10.5px] uppercase font-mono tracking-wider text-[#8a94a6] px-2 py-1 border-b border-white/5 mb-0.5 select-none">
-                                      Match Size Of...
+                                    <div className="calibration-match-popover-header">
+                                      {isFader ? "Match Length Of..." : "Match Size Of..."}
                                     </div>
-                                    {otherRotaries.map((k) => {
+                                    {matchPeers.map((peer) => {
                                       const targetSize =
-                                        k.size ||
-                                        (k.type === "attenuator" ? 64 : 96);
-                                      const typeLabel =
-                                        k.type === "attenuator"
-                                          ? "ATTENUATOR"
-                                          : "KNOB";
+                                        Number(peer.size) ||
+                                        getDefaultControlSize(peer.type);
                                       return (
                                         <button
-                                          key={k.id}
+                                          key={peer.id}
                                           type="button"
                                           onClick={(e) => {
                                             e.stopPropagation();
-                                            handleResizeKnob(
+                                            handleResizeControl(
                                               item.id,
                                               targetSize
                                             );
                                             closePopover();
                                           }}
-                                          className="w-full text-left px-2 py-1.5 text-xs font-mono rounded cursor-pointer transition-colors flex items-center justify-between text-[#cbd5e1] hover:bg-[#00ffc4]/15 hover:text-[#00ffc4]"
+                                          className="calibration-match-option"
                                         >
                                           <span className="truncate">
-                                            {k.name.toUpperCase()}
+                                            {peer.name.toUpperCase()}
                                           </span>
-                                          <span className="text-[10px] font-semibold text-[#8a94a6] ml-2 shrink-0">
-                                            ({typeLabel})
+                                          <span className="calibration-match-option-type">
+                                            ({peer.type.toUpperCase()})
                                           </span>
                                         </button>
                                       );

@@ -1,12 +1,12 @@
 import { useContext, useEffect } from "react";
 import { RackContext } from "../../context/RackContext";
+import { ModalContext } from "../../context/ModalContext";
 import { useTheme } from "../../context/ThemeContext";
-import { getModuleU } from "../../utils/patchLayoutUtils";
+import useControlKeyboardNudge from "../../hooks/useControlKeyboardNudge";
+import { getRackManagerFaceplateHeightRem } from "../../utils/patchLayoutUtils";
 import WorkspaceContainer from "./WorkspaceContainer";
 import ControlOverlay from "./ControlOverlay";
-
-const RACK_MANAGER_3U_HEIGHT_REM = 29;
-const RACK_MANAGER_1U_HEIGHT_REM = RACK_MANAGER_3U_HEIGHT_REM / 3;
+import ControlShortcutHelper from "../ui/ControlShortcutHelper";
 
 export default function RackManagerWorkspace() {
   const {
@@ -15,20 +15,34 @@ export default function RackManagerWorkspace() {
     selectedJackId,
     setSelectedJackId,
     setRackSidebarTab,
+    isRackLocked,
   } = useContext(RackContext);
+  const { activeModal } = useContext(ModalContext);
   const { theme } = useTheme();
   const isMatrix = theme === "matrix";
-  const is1U = getModuleU(activeModule) === 1;
-  const faceplateHeightRem = is1U
-    ? RACK_MANAGER_1U_HEIGHT_REM
-    : RACK_MANAGER_3U_HEIGHT_REM;
+  const faceplateHeightRem = getRackManagerFaceplateHeightRem(activeModule);
+  const showControlHelper =
+    Boolean(activeModule) &&
+    !isRackLocked &&
+    activeModule.calibration?.isLocked !== true;
+
+  useControlKeyboardNudge({
+    activeModule,
+    selectedJackId,
+    isRackLocked,
+    isModalOpen: Boolean(activeModal),
+  });
 
   // Global listener to deselect control on mousedown anywhere except the control itself or sidebar
   useEffect(() => {
     if (!selectedJackId) return;
 
     const handleGlobalMouseDown = (e) => {
-      if (e.target.closest(".jack-wrapper, .zoom-control-panel, aside, .modal")) {
+      if (
+        e.target.closest(
+          ".jack-wrapper, .zoom-control-panel, .rack-controls-helper, aside, .modal"
+        )
+      ) {
         return;
       }
       setSelectedJackId(null);
@@ -42,14 +56,19 @@ export default function RackManagerWorkspace() {
 
   const handleWorkspaceMouseDown = (e) => {
     // Deselect if mousedown is anywhere except a jack/knob or zoom control
-    if (!e.target.closest(".jack-wrapper, .zoom-control-panel")) {
+    if (
+      !e.target.closest(
+        ".jack-wrapper, .zoom-control-panel, .rack-controls-helper"
+      )
+    ) {
       setSelectedJackId(null);
     }
   };
 
   return (
-    <WorkspaceContainer
-      storageKey="eurorack_rack_manager_zoom_v2"
+    <div className="relative w-full h-full">
+      <WorkspaceContainer
+        storageKey="eurorack_rack_manager_zoom_v2"
       initialScale={1.0}
       baseScale={1.1}
       minScale={0.5}
@@ -108,7 +127,10 @@ export default function RackManagerWorkspace() {
               : "Search the module database in the top search bar to add modules to your Active Rack."}
           </p>
         </div>
-      )}
-    </WorkspaceContainer>
+        )}
+      </WorkspaceContainer>
+
+      {showControlHelper && <ControlShortcutHelper />}
+    </div>
   );
 }

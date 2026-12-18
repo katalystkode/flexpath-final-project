@@ -2,6 +2,10 @@ import { useState, useContext, useRef } from "react";
 import { ModalContext } from "../../context/ModalContext";
 import { RackContext } from "../../context/RackContext";
 import { useModuleEditor } from "../../hooks/useModuleEditor";
+import {
+  resolveRecentControlSize,
+  saveRecentControlSize,
+} from "../../utils/moduleCalibrationUtils";
 
 export default function AddControlModal(props) {
   const { closeModal, modalProps, activeModal } = useContext(ModalContext);
@@ -25,6 +29,7 @@ export default function AddControlModal(props) {
   const [customSubtype, setCustomSubtype] = useState("dropdown");
 
   const isRotary = type === "knob" || type === "attenuator";
+  const isFader = type === "fader";
   const isCustom = isCustomWizard || type === "custom";
   const isDropdown =
     isCustom &&
@@ -32,21 +37,12 @@ export default function AddControlModal(props) {
       ? customSubtype === "dropdown"
       : item?.controlSubtype === "dropdown");
 
-  const getInitialSignalIndex = () => {
-    if (!isEditMode) return 1;
-    if (item?.signalType === "cv") return 1;
-    if (item?.signalType === "both") return 2;
-    return 0;
-  };
-
   const labelInputRef = useRef(null);
   const initialControlLabel = isEditMode ? item?.name || "" : "";
-  const [activeRotaryIndex, setActiveRotaryIndex] = useState(() =>
-    type === "attenuator" ? 1 : 0
-  );
-  const [activeSignalIndex, setActiveSignalIndex] = useState(
-    getInitialSignalIndex
-  );
+  const [activeRotaryIndex, setActiveRotaryIndex] = useState(0);
+  const [activeFaderOrientationIndex, setActiveFaderOrientationIndex] =
+    useState(0);
+  const [activeSignalIndex, setActiveSignalIndex] = useState(1);
   const [options, setOptions] = useState(() =>
     item?.options && item.options.length > 0 ? item.options : ["", ""]
   );
@@ -74,9 +70,11 @@ export default function AddControlModal(props) {
         ? "knob"
         : "attenuator"
       : type;
-    const signalType = isRotary
-      ? "param"
-      : ["audio", "cv", "both"][activeSignalIndex];
+    const signalType =
+      isRotary || isFader
+        ? "param"
+        : ["audio", "cv", "both"][activeSignalIndex];
+    const resolvedFaderRotation = [0, 90, 45][activeFaderOrientationIndex] ?? 0;
 
     if (isCustomWizard) {
       const filteredOptions = options.map((opt) => opt.trim()).filter(Boolean);
@@ -99,26 +97,7 @@ export default function AddControlModal(props) {
 
     if (isEditMode) {
       const filteredOptions = options.map((opt) => opt.trim()).filter(Boolean);
-
-      const updatedJacks = (activeModule.calibration?.jacks || []).map((j) => {
-        if (j.id !== item.id) return j;
-        return {
-          ...j,
-          type: resolvedType,
-          name: controlLabel.trim(),
-          signalType: !isRotary && !isCustom ? signalType : j.signalType,
-          options: isDropdown ? filteredOptions : j.options,
-          size: isRotary
-            ? activeRotaryIndex === 0
-              ? j.size && j.type === "knob"
-                ? j.size
-                : 96
-              : j.size && j.type === "attenuator"
-              ? j.size
-              : 32
-            : j.size,
-        };
-      });
+      if (isDropdown && filteredOptions.length === 0) return;
 
       const updatedCustom = (
         activeModule.calibration?.customControls || []
@@ -133,57 +112,31 @@ export default function AddControlModal(props) {
 
       commitCalibration({
         ...activeModule.calibration,
-        jacks: updatedJacks,
         customControls: updatedCustom,
       });
       closeModal();
       return;
     }
 
-    // Add mode: resolve initial size for rotary or jack
-    const getRecentSize = () => {
-      const isAtten = activeRotaryIndex === 1;
-      const targetType = isAtten ? "attenuator" : "knob";
-      const typeKey = isAtten ? "last_attenuator_size" : "last_knob_size";
-      const fallback = isAtten ? 32 : 96;
+    const resolvedSize =
+      isRotary || isFader
+        ? resolveRecentControlSize(
+            resolvedType,
+            activeModule?.calibration?.jacks,
+            null,
+            isFader
+              ? {
+                  module: activeModule,
+                  rotation: resolvedFaderRotation,
+                  x: initialX,
+                  y: initialY,
+                }
+              : null
+          )
+        : "2.625rem";
 
-      const moduleJacks = activeModule?.calibration?.jacks || [];
-      for (let i = moduleJacks.length - 1; i >= 0; i--) {
-        if (
-          moduleJacks[i].type === targetType &&
-          typeof moduleJacks[i].size === "number"
-        ) {
-          return moduleJacks[i].size;
-        }
-      }
-
-      try {
-        const stored = localStorage.getItem(typeKey);
-        if (stored && !isNaN(Number(stored))) {
-          const num = Number(stored);
-          if (!isAtten && num < 64) return 96;
-          return num;
-        }
-      } catch (e) {
-        console.error("Failed to read recent control size:", e);
-      }
-
-      return fallback;
-    };
-
-    const resolvedSize = isRotary ? getRecentSize() : "2.625rem";
-
-    if (isRotary && typeof resolvedSize === "number") {
-      try {
-        localStorage.setItem(
-          resolvedType === "attenuator"
-            ? "last_attenuator_size"
-            : "last_knob_size",
-          String(resolvedSize)
-        );
-      } catch (e) {
-        console.error("Failed to save recent control size:", e);
-      }
+    if (isRotary) {
+      saveRecentControlSize(resolvedType, resolvedSize);
     }
 
     const newControl = {
@@ -194,6 +147,7 @@ export default function AddControlModal(props) {
       x: initialX,
       y: initialY,
       size: resolvedSize,
+      ...(isFader ? { rotation: resolvedFaderRotation } : {}),
     };
 
     addControl(newControl);
@@ -203,6 +157,8 @@ export default function AddControlModal(props) {
 
   const modalTitle = isRotary
     ? "Configure Rotary Control"
+    : isFader
+    ? "Configure Fader Control"
     : isCustom
     ? isDropdown
       ? "Configure Fixed Options"
@@ -340,6 +296,8 @@ export default function AddControlModal(props) {
             placeholder={
               isRotary
                 ? "e.g. Fold, Resonance..."
+                : isFader
+                ? "e.g. Crossfader, Decay, Ch 1..."
                 : isCustom
                 ? "e.g. FX Type, Wavetable, Algorithm..."
                 : "e.g. V/OCT, Audio In..."
@@ -352,8 +310,50 @@ export default function AddControlModal(props) {
           />
         </div>
 
+        {/* Fader orientation */}
+        {isFader && (
+          <div className="form-group modal-form-group">
+            <label className="modal-label-text">Orientation</label>
+            <div className="signal-type-selector">
+              <div
+                className="segment-glider segment-glider-third"
+                style={{
+                  transform: `translateX(${activeFaderOrientationIndex * 100}%)`,
+                }}
+              />
+              <button
+                type="button"
+                className={`segment-btn ${
+                  activeFaderOrientationIndex === 0 ? "active" : ""
+                }`}
+                onClick={() => setActiveFaderOrientationIndex(0)}
+              >
+                VERTICAL
+              </button>
+              <button
+                type="button"
+                className={`segment-btn ${
+                  activeFaderOrientationIndex === 1 ? "active" : ""
+                }`}
+                onClick={() => setActiveFaderOrientationIndex(1)}
+              >
+                HORIZONTAL
+              </button>
+              <button
+                type="button"
+                className={`segment-btn ${
+                  activeFaderOrientationIndex === 2 ? "active" : ""
+                }`}
+                onClick={() => setActiveFaderOrientationIndex(2)}
+              >
+                DIAGONAL
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* SIGNAL SELECTOR FOR JACKS */}
-        {!isRotary && !isCustom && (
+        {!isRotary && !isFader && !isCustom && (
           <div className="form-group modal-form-group">
             <label className="modal-label-text">Signal Type</label>
             <div className="signal-type-selector">

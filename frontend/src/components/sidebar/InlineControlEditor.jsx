@@ -5,6 +5,7 @@ const TYPE_OPTIONS = [
   { value: "output", label: "OUTPUT", activeClass: "inline-edit-pill--output" },
   { value: "knob", label: "KNOB", activeClass: "inline-edit-pill--knob" },
   { value: "attenuator", label: "ATTEN", activeClass: "inline-edit-pill--attenuator" },
+  { value: "fader", label: "FADER", activeClass: "inline-edit-pill--fader" },
 ];
 
 const SIGNAL_OPTIONS = [
@@ -21,6 +22,8 @@ export default function InlineControlEditor({
   setDraftType,
   draftSignal,
   setDraftSignal,
+  draftRotation = 0,
+  setDraftRotation,
   onSave,
   onCancel,
 }) {
@@ -29,6 +32,9 @@ export default function InlineControlEditor({
   const onSaveRef = useRef(onSave);
   onSaveRef.current = onSave;
   const isJack = draftType === "input" || draftType === "output";
+  const isFader = draftType === "fader";
+  const isHorizontalFader = Math.abs(draftRotation) === 90;
+  const isDiagonalFader = draftRotation !== 0 && !isHorizontalFader;
 
   // Auto-focus with the blinking caret placed at the end of the existing label
   useEffect(() => {
@@ -81,7 +87,6 @@ export default function InlineControlEditor({
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
     >
-      {/* ROW 1: NAME INPUT + SAVE / CANCEL ACTION BUTTONS */}
       <div className="flex items-center gap-1.5 w-full">
         <input
           ref={inputRef}
@@ -110,8 +115,7 @@ export default function InlineControlEditor({
         </button>
       </div>
 
-      {/* ROW 2: CONTROL TYPE PILL TOGGLES */}
-      <div className="grid grid-cols-4 gap-1 w-full">
+      <div className="grid grid-cols-5 gap-1.5 w-full">
         {TYPE_OPTIONS.map((opt) => (
           <button
             key={opt.value}
@@ -124,9 +128,8 @@ export default function InlineControlEditor({
         ))}
       </div>
 
-      {/* ROW 3: SIGNAL TYPE TOGGLES (JACKS ONLY) */}
       {isJack && (
-        <div className="grid grid-cols-3 gap-1 w-full">
+        <div className="grid grid-cols-3 gap-1.5 w-full">
           {SIGNAL_OPTIONS.map((sig) => (
             <button
               key={sig.value}
@@ -142,7 +145,42 @@ export default function InlineControlEditor({
         </div>
       )}
 
-      {/* ROW 4: KEYBOARD SHORTCUT HELPER BAR */}
+      {isFader && (
+        <div className="grid grid-cols-3 gap-1.5 w-full">
+          <button
+            type="button"
+            onClick={() => keepInputFocus(() => setDraftRotation?.(0))}
+            className={`inline-edit-pill inline-edit-pill--signal ${
+              draftRotation === 0 ? "inline-edit-pill--fader" : ""
+            }`}
+          >
+            VERTICAL
+          </button>
+          <button
+            type="button"
+            onClick={() => keepInputFocus(() => setDraftRotation?.(90))}
+            className={`inline-edit-pill inline-edit-pill--signal ${
+              isHorizontalFader ? "inline-edit-pill--fader" : ""
+            }`}
+          >
+            HORIZONTAL
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              keepInputFocus(() =>
+                setDraftRotation?.(draftRotation === 45 ? -45 : 45)
+              )
+            }
+            className={`inline-edit-pill inline-edit-pill--signal ${
+              isDiagonalFader ? "inline-edit-pill--fader" : ""
+            }`}
+          >
+            DIAGONAL
+          </button>
+        </div>
+      )}
+
       <div className="inline-edit-hints">
         <span className="flex items-center gap-1">
           <kbd className="inline-edit-kbd">ENTER</kbd>

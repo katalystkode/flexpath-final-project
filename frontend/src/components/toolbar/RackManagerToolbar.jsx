@@ -29,7 +29,7 @@ export default function RackManagerToolbar() {
   useUndoRedoShortcuts({ undoAction, redoAction, canUndo, canRedo });
 
   return (
-    <div className="toolbar">
+    <div className="toolbar toolbar--rack-manager">
       {/* LEFT SIDE: CONTROL ADDITION BUTTONS */}
       <div className="toolbar-left flex items-center gap-1.5">
         <button
@@ -69,6 +69,19 @@ export default function RackManagerToolbar() {
           title={controlsDisabledTitle || "Add Knob"}
         >
           + KNOB
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setRackSidebarTab?.("calibration");
+            openModal("addControl", { type: "fader" });
+          }}
+          disabled={isControlsDisabled}
+          className={`btn-tactile ${isControlsDisabled ? "opacity-40 cursor-not-allowed" : ""}`}
+          title={controlsDisabledTitle || "Add Fader"}
+        >
+          + FADER
         </button>
 
         <button

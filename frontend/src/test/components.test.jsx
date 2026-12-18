@@ -192,6 +192,7 @@ describe("Components & Workspaces Integration Suite", () => {
           { id: "j1", name: "Out", type: "output", signalType: "audio", x: 50, y: 80 },
           { id: "j2", name: "In", type: "input", signalType: "cv", x: 20, y: 80 },
           { id: "k1", name: "Freq", type: "knob", x: 50, y: 30 },
+          { id: "f1", name: "Crossfader", type: "fader", x: 50, y: 55, size: 112, rotation: 45 },
         ],
         customControls: [{ id: "c1", name: "Model", type: "custom", x: 50, y: 15 }],
       },
@@ -264,6 +265,15 @@ describe("Components & Workspaces Integration Suite", () => {
     );
     const calTabBtn = screen.getByText(/MODULE CALIBRATION/i);
     fireEvent.click(calTabBtn);
+    fireEvent.click(screen.getByTitle("Minimize Shortcuts"));
+    expect(sessionStorage.getItem("eurorack_rack_helper_collapsed")).toBe("true");
+    fireEvent.click(screen.getByTitle("Show Control Shortcuts"));
+    expect(sessionStorage.getItem("eurorack_rack_helper_collapsed")).toBe("false");
+    fireEvent.click(screen.getByText("+ FADER"));
+    expect(screen.getByText(/Configure Fader Control/i)).toBeInTheDocument();
+    expect(screen.getByText("VERTICAL")).toBeInTheDocument();
+    expect(screen.getByText("HORIZONTAL")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("DIAGONAL"));
     fireEvent.click(screen.getByText("OPEN_addControl"));
     expect(screen.getAllByText(/Configure INPUT Jack/i).length).toBeGreaterThan(0);
     u1();

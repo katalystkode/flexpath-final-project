@@ -1,25 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
+import { resolveRecentControlSize } from "../utils/moduleCalibrationUtils";
 
-// Resolves a sensible default rotary diameter (16 units = 1rem) when converting a jack into a knob or attenuator
-function resolveRotarySize(existingItem, nextType) {
-  const isAtten = nextType === "attenuator";
-  if (existingItem?.type === nextType && typeof existingItem.size === "number") {
-    return existingItem.size;
-  }
-  const storageKey = isAtten ? "last_attenuator_size" : "last_knob_size";
-  const fallback = isAtten ? 32 : 96;
-  try {
-    const stored = Number(localStorage.getItem(storageKey));
-    if (stored && !Number.isNaN(stored)) {
-      return !isAtten && stored < 64 ? 96 : stored;
-    }
-  } catch (e) {
-    console.error("Failed to read recent control size from localStorage:", e);
-  }
-  return fallback;
-}
-
-// Manages inline sidebar card editing state, type/signal toggling, and Tab save-and-next navigation
+// Manages inline sidebar card editing state, type/signal/orientation toggling, and Tab save-and-next navigation
 export default function useInlineControlEdit({
   activeModule,
   isLocked = false,
@@ -31,6 +13,7 @@ export default function useInlineControlEdit({
   const [draftName, setDraftName] = useState("");
   const [draftType, setDraftType] = useState("input");
   const [draftSignal, setDraftSignal] = useState("cv");
+  const [draftRotation, setDraftRotation] = useState(0);
 
   // Exit inline editing whenever the selected module changes or calibration gets locked
   useEffect(() => {
@@ -48,6 +31,7 @@ export default function useInlineControlEdit({
           ? item.signalType
           : "cv"
       );
+      setDraftRotation(typeof item.rotation === "number" ? item.rotation : 0);
       selectControl?.(item.id);
     },
     [isLocked, selectControl]
@@ -81,27 +65,51 @@ export default function useInlineControlEdit({
 
       const trimmedName = draftName.trim() || currentItem.name || "Control";
       const isRotary = draftType === "knob" || draftType === "attenuator";
-      const nextSignal = isRotary ? "param" : draftSignal;
-      const nextSize = isRotary ? resolveRotarySize(currentItem, draftType) : "2.625rem";
+      const isFader = draftType === "fader";
+      const nextSignal = isRotary || isFader ? "param" : draftSignal;
+      const nextSize =
+        isRotary || isFader
+          ? resolveRecentControlSize(
+              draftType,
+              jacks,
+              currentItem,
+              isFader
+                ? {
+                    module: activeModule,
+                    rotation: draftRotation,
+                    x: currentItem.x,
+                    y: currentItem.y,
+                  }
+                : null
+            )
+          : "2.625rem";
+      const prevRotation =
+        typeof currentItem.rotation === "number" ? currentItem.rotation : 0;
 
       const didChange =
         trimmedName !== currentItem.name ||
         draftType !== currentItem.type ||
         nextSignal !== currentItem.signalType ||
-        nextSize !== currentItem.size;
+        nextSize !== currentItem.size ||
+        (isFader && draftRotation !== prevRotation);
 
       if (didChange) {
-        const updatedJacks = jacks.map((j) =>
-          j.id === editingId
-            ? {
-                ...j,
-                name: trimmedName,
-                type: draftType,
-                signalType: nextSignal,
-                size: nextSize,
-              }
-            : j
-        );
+        const updatedJacks = jacks.map((j) => {
+          if (j.id !== editingId) return j;
+          const updated = {
+            ...j,
+            name: trimmedName,
+            type: draftType,
+            signalType: nextSignal,
+            size: nextSize,
+          };
+          if (isFader) {
+            updated.rotation = draftRotation;
+          } else {
+            delete updated.rotation;
+          }
+          return updated;
+        });
 
         commitCalibration({
           ...activeModule.calibration,
@@ -122,6 +130,7 @@ export default function useInlineControlEdit({
       draftName,
       draftType,
       draftSignal,
+      draftRotation,
       commitCalibration,
       startEditing,
     ]
@@ -135,6 +144,8 @@ export default function useInlineControlEdit({
     setDraftType,
     draftSignal,
     setDraftSignal,
+    draftRotation,
+    setDraftRotation,
     startEditing,
     cancelEditing,
     saveEditing,

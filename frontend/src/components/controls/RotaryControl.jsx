@@ -1,3 +1,5 @@
+import { getDefaultControlSize } from "../../utils/moduleCalibrationUtils";
+
 export default function RotaryControl({
   jack,
   isSelected,
@@ -15,7 +17,7 @@ export default function RotaryControl({
 }) {
   const isAtten = jack.type === "attenuator";
   const activeThemeColor = isAtten ? "#a6ff00" : "#39ff14";
-  const knobDiameter = jack.size || (isAtten ? 32 : 96);
+  const knobDiameter = Number(jack.size) || getDefaultControlSize(jack.type);
 
   const bezelGradId = `bezel-grad-${jack.id}`;
   const faceGradId = `face-3d-grad-${jack.id}`;

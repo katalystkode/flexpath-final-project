@@ -1,10 +1,13 @@
 import RotaryControl from "../controls/RotaryControl";
+import FaderControl from "../controls/FaderControl";
 import useKnobTurnGesture from "../../hooks/useKnobTurnGesture";
+import useFaderSlideGesture from "../../hooks/useFaderSlideGesture";
+import { getDefaultControlSize } from "../../utils/moduleCalibrationUtils";
 import { HP_REM } from "../../utils/patchLayoutUtils";
 
 /*
 Renders an individual Eurorack module faceplate inside a rack row,
-including "+ CREATE ROW BELOW" drop indicator, faceplate artwork, and calibrated rotary knobs.
+including "+ CREATE ROW BELOW" drop indicator, faceplate artwork, rotary knobs, and faders.
 */
 export default function PatchRackModule({
   module,
@@ -24,11 +27,19 @@ export default function PatchRackModule({
   const moduleLeftRem = (module.hpPosition ?? 0) * HP_REM;
 
   const currentMod = liveModule || module;
-  const knobs = (currentMod?.calibration?.jacks || []).filter(
+  const allControls = currentMod?.calibration?.jacks || [];
+  const knobs = allControls.filter(
     (j) => j.type === "knob" || j.type === "attenuator"
   );
+  const faders = allControls.filter((j) => j.type === "fader");
 
   const { handleKnobMouseDown, handleKnobDoubleClick } = useKnobTurnGesture({
+    module,
+    isConnectionsLocked,
+    onUpdateKnobValue,
+  });
+
+  const { handleFaderMouseDown, handleFaderDoubleClick } = useFaderSlideGesture({
     module,
     isConnectionsLocked,
     onUpdateKnobValue,
@@ -87,11 +98,10 @@ export default function PatchRackModule({
         className="h-full w-full object-fill block select-none pointer-events-none"
       />
 
-      {/* ROTARY KNOB CONTROLS OVERLAY (Interactive knobs on non-blocking layer) */}
+      {/* ROTARY KNOB & FADER CONTROLS OVERLAY (Interactive knobs on non-blocking layer) */}
       <div className="absolute inset-0 pointer-events-none overflow-visible z-[25]">
         {knobs.map((knob) => {
-          const isAtten = knob.type === "attenuator";
-          const knobSize = Number(knob.size) || (isAtten ? 32 : 96);
+          const knobSize = Number(knob.size) || getDefaultControlSize(knob.type);
 
           const currentAngle = module.knobValues?.[knob.id] ?? 0;
           const percent = Math.round((currentAngle / 180) * 100);
@@ -110,6 +120,30 @@ export default function PatchRackModule({
               isInteractive={true}
               onMouseDown={(e) => handleKnobMouseDown(e, knob)}
               onDoubleClick={(e) => handleKnobDoubleClick(e, knob)}
+            />
+          );
+        })}
+
+        {faders.map((fader) => {
+          const faderLength =
+            Number(fader.size) || getDefaultControlSize("fader");
+          const currentVal = module.knobValues?.[fader.id] ?? 0;
+          const percent = Math.round(currentVal + 50);
+          const titleText = isConnectionsLocked
+            ? `${fader.name || "Fader"} (${percent}%) • Locked (Connections locked)`
+            : `${fader.name || "Fader"} (${percent}%) • Drag to slide, double-click to center`;
+
+          return (
+            <FaderControl
+              key={fader.id}
+              jack={{ ...fader, size: faderLength }}
+              value={currentVal}
+              cursorClass={isConnectionsLocked ? "cursor-default" : "cursor-grab"}
+              title={titleText}
+              isLocked={isConnectionsLocked}
+              isInteractive={true}
+              onMouseDown={(e) => handleFaderMouseDown(e, fader)}
+              onDoubleClick={(e) => handleFaderDoubleClick(e, fader)}
             />
           );
         })}

@@ -20,6 +20,7 @@ import {
 import { generateSlugId } from "../utils/patchLayoutUtils";
 
 const API_URL = import.meta.env.VITE_API_URL || "";
+export const RACK_SYNC_DEBOUNCE_MS = 1500;
 
 // Loads the user's cached active rack from localStorage for instant initial render
 function readInitialRack(rackStorageKey, ownerUsername) {
@@ -46,10 +47,16 @@ async function fetchUserRackRows(targetUsername) {
   return Array.isArray(rows) ? rows : null;
 }
 
-// Upserts a single rack module record (POST if new, PUT if existing) to /api/rack-modules
-async function upsertRackModuleOnServer(mod, ownerUsername) {
+// Upserts a single rack module record (PUT when known on server, POST if new) to /api/rack-modules
+async function upsertRackModuleOnServer(
+  mod,
+  ownerUsername,
+  knownServerIds = null,
+  keepalive = false
+) {
   if (!mod?.instanceId || !mod?.id || !ownerUsername) return;
-  const encodedId = encodeURIComponent(mod.instanceId);
+  const instanceKey = String(mod.instanceId);
+  const encodedId = encodeURIComponent(instanceKey);
   const payload = {
     instanceId: mod.instanceId,
     username: ownerUsername,
@@ -57,21 +64,39 @@ async function upsertRackModuleOnServer(mod, ownerUsername) {
     calibration: mod.calibration || DEFAULT_CALIBRATION,
   };
 
-  const checkRes = await authFetch(`${API_URL}/api/rack-modules/${encodedId}`);
-  if (checkRes.status === 401 || checkRes.status === 403) return;
-  const exists =
-    checkRes.status !== 404 && checkRes.ok && Boolean(await checkRes.text());
-
-  await authFetch(
-    exists
-      ? `${API_URL}/api/rack-modules/${encodedId}`
-      : `${API_URL}/api/rack-modules`,
-    {
-      method: exists ? "PUT" : "POST",
+  if (knownServerIds?.has(instanceKey)) {
+    const putRes = await authFetch(`${API_URL}/api/rack-modules/${encodedId}`, {
+      method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      keepalive,
+    });
+    if (putRes.status !== 404) return;
+  } else if (!keepalive) {
+    const checkRes = await authFetch(`${API_URL}/api/rack-modules/${encodedId}`);
+    if (checkRes.status === 401 || checkRes.status === 403) return;
+    const exists =
+      checkRes.status !== 404 && checkRes.ok && Boolean(await checkRes.text());
+    if (exists) {
+      knownServerIds?.add(instanceKey);
+      await authFetch(`${API_URL}/api/rack-modules/${encodedId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      return;
     }
-  );
+  }
+
+  const postRes = await authFetch(`${API_URL}/api/rack-modules`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    keepalive,
+  });
+  if (postRes.ok) {
+    knownServerIds?.add(instanceKey);
+  }
 }
 
 // Manages the user's active rack inventory, selected module, undo/redo history, and backend calibration sync
@@ -86,7 +111,16 @@ export function useActiveRack(username, allModules = [], isAdmin = false) {
 
   const serverCalibrationsRef = useRef({});
   const syncedJsonByInstanceRef = useRef({});
+  const knownServerIdsRef = useRef(new Set());
   const foreignSyncedJsonRef = useRef(null);
+  const syncTimerRef = useRef(null);
+  const foreignSyncTimerRef = useRef(null);
+  const latestRackRef = useRef(null);
+  const pendingOwnerRef = useRef(username);
+  const usernameRef = useRef(username);
+  usernameRef.current = username;
+  const isAdminAccountRef = useRef(isAdminAccount);
+  isAdminAccountRef.current = isAdminAccount;
   const allModulesRef = useRef(allModules);
   allModulesRef.current = allModules;
 
@@ -134,6 +168,77 @@ export function useActiveRack(username, allModules = [], isAdmin = false) {
   activeModuleRef.current = activeModule;
   const foreignModuleRef = useRef(foreignModule);
   foreignModuleRef.current = foreignModule;
+  latestRackRef.current = activeRack;
+
+  const flushOwnRackSync = useCallback((keepalive = false) => {
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    const activeOwner = pendingOwnerRef.current || usernameRef.current;
+    const rackSnapshot = latestRackRef.current;
+    if (!activeOwner || !Array.isArray(rackSnapshot)) return;
+
+    (async () => {
+      try {
+        for (const mod of rackSnapshot) {
+          if (!mod?.instanceId || !mod?.id) continue;
+          const calJson = serializeCalibration(mod.calibration);
+          if (syncedJsonByInstanceRef.current[mod.instanceId] === calJson) {
+            continue;
+          }
+          syncedJsonByInstanceRef.current[mod.instanceId] = calJson;
+          await upsertRackModuleOnServer(
+            mod,
+            activeOwner,
+            knownServerIdsRef.current,
+            keepalive
+          );
+        }
+      } catch (e) {
+        console.error("Failed to sync active rack modules to backend:", e);
+      }
+    })();
+  }, []);
+
+  const flushForeignModuleSync = useCallback((keepalive = false) => {
+    if (foreignSyncTimerRef.current) {
+      clearTimeout(foreignSyncTimerRef.current);
+      foreignSyncTimerRef.current = null;
+    }
+    const targetForeign = foreignModuleRef.current;
+    if (!isAdminAccountRef.current || !targetForeign) return;
+    const calJson = serializeCalibration(targetForeign.calibration);
+    if (foreignSyncedJsonRef.current === calJson) return;
+
+    const owner = String(targetForeign.username || "").trim();
+    if (!owner) return;
+
+    foreignSyncedJsonRef.current = calJson;
+    upsertRackModuleOnServer(
+      targetForeign,
+      owner,
+      knownServerIdsRef.current,
+      keepalive
+    ).catch((e) =>
+      console.error("Failed to sync admin-edited module to backend:", e)
+    );
+  }, []);
+
+  // Flush any pending debounced calibration writes immediately if the tab refreshes/closes or provider unmounts
+  useEffect(() => {
+    const handlePageExit = () => {
+      if (syncTimerRef.current) flushOwnRackSync(true);
+      if (foreignSyncTimerRef.current) flushForeignModuleSync(true);
+    };
+    window.addEventListener("pagehide", handlePageExit);
+    window.addEventListener("beforeunload", handlePageExit);
+    return () => {
+      window.removeEventListener("pagehide", handlePageExit);
+      window.removeEventListener("beforeunload", handlePageExit);
+      handlePageExit();
+    };
+  }, [flushOwnRackSync, flushForeignModuleSync]);
 
   // Routes selection or calibration updates to foreignModule history when editing via Admin Console, or ownActiveId otherwise
   const setActiveModule = useCallback(
@@ -162,11 +267,15 @@ export function useActiveRack(username, allModules = [], isAdmin = false) {
     [activeUserLower, setForeignModule, resetForeignModule, setOwnActiveId]
   );
 
-  // Clear any inspected foreign module if the logged-in user changes
+  // Clear any inspected foreign module (and flush pending syncs) if the logged-in user changes
   useEffect(() => {
     foreignSyncedJsonRef.current = null;
     resetForeignModule(null);
-  }, [activeUserLower, resetForeignModule]);
+    return () => {
+      if (syncTimerRef.current) flushOwnRackSync(true);
+      if (foreignSyncTimerRef.current) flushForeignModuleSync(true);
+    };
+  }, [activeUserLower, resetForeignModule, flushOwnRackSync, flushForeignModuleSync]);
 
   // Backfill catalog metadata (image, name, hp) on rack items once /api/modules finishes loading
   useEffect(() => {
@@ -209,6 +318,7 @@ export function useActiveRack(username, allModules = [], isAdmin = false) {
           rows.forEach((row) => {
             if (!row?.instanceId) return;
             const id = String(row.instanceId);
+            knownServerIdsRef.current.add(id);
             const enriched = enrichRackModule(row, allModulesRef.current, username);
             const enrichedJson = serializeCalibration(enriched.calibration);
             syncedJsonByInstanceRef.current[id] = enrichedJson;
@@ -295,35 +405,44 @@ export function useActiveRack(username, allModules = [], isAdmin = false) {
 
     if (!username) return;
 
-    (async () => {
-      try {
-        for (const mod of activeRack) {
-          if (!mod?.instanceId || !mod?.id) continue;
-          const calJson = serializeCalibration(mod.calibration);
-          if (syncedJsonByInstanceRef.current[mod.instanceId] === calJson) continue;
-          await upsertRackModuleOnServer(mod, username);
-          syncedJsonByInstanceRef.current[mod.instanceId] = calJson;
-        }
-      } catch (e) {
-        console.error("Failed to sync active rack modules to backend:", e);
-      }
-    })();
-  }, [activeRack, rackStorageKey, isAdminAccount, username, setActiveRack]);
+    const hasUnsyncedChanges = activeRack.some(
+      (mod) =>
+        mod?.instanceId &&
+        mod?.id &&
+        syncedJsonByInstanceRef.current[mod.instanceId] !==
+          serializeCalibration(mod.calibration)
+    );
+    if (!hasUnsyncedChanges) return;
 
-  // Sync admin edits (including undo/redo steps) on another user's module directly to /api/rack-modules
+    pendingOwnerRef.current = username;
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current);
+    }
+    syncTimerRef.current = setTimeout(() => {
+      flushOwnRackSync(false);
+    }, RACK_SYNC_DEBOUNCE_MS);
+  }, [
+    activeRack,
+    rackStorageKey,
+    isAdminAccount,
+    username,
+    setActiveRack,
+    flushOwnRackSync,
+  ]);
+
+  // Debounce admin edits to another user's module
   useEffect(() => {
     if (!isAdminAccount || !foreignModule) return;
     const calJson = serializeCalibration(foreignModule.calibration);
     if (foreignSyncedJsonRef.current === calJson) return;
 
-    const owner = String(foreignModule.username || "").trim();
-    if (!owner) return;
-
-    foreignSyncedJsonRef.current = calJson;
-    upsertRackModuleOnServer(foreignModule, owner).catch((e) =>
-      console.error("Failed to sync admin-edited module to backend:", e)
-    );
-  }, [foreignModule, isAdminAccount]);
+    if (foreignSyncTimerRef.current) {
+      clearTimeout(foreignSyncTimerRef.current);
+    }
+    foreignSyncTimerRef.current = setTimeout(() => {
+      flushForeignModuleSync(false);
+    }, RACK_SYNC_DEBOUNCE_MS);
+  }, [foreignModule, isAdminAccount, flushForeignModuleSync]);
 
   // Adds a catalog module to the active rack, inheriting existing or global admin calibrations when available
   const addModuleToRack = (module) => {
@@ -368,6 +487,7 @@ export function useActiveRack(username, allModules = [], isAdmin = false) {
 
     setActiveRack(updatedRack);
     delete syncedJsonByInstanceRef.current[instanceId];
+    knownServerIdsRef.current.delete(String(instanceId));
 
     if (ownActiveModule?.instanceId === instanceId) {
       const nextMod = updatedRack[deletedIndex > 0 ? deletedIndex - 1 : 0];

@@ -21,6 +21,13 @@ import {
   formatShortDate,
   CALIBRATION_CATEGORIES,
   getCalibrationBadgeConfig,
+  getDefaultControlSize,
+  fitFaderSizeToContainer,
+  resolveRecentControlSize,
+  saveRecentControlSize,
+  formatFaderOrientation,
+  getControlScalePercent,
+  getControlMatchPeers,
   sortRackModules,
   getModuleCustomControls,
   setControlHoverGlow,
@@ -184,9 +191,44 @@ describe("moduleCalibrationUtils", () => {
     expect(attenBadge.badgeLabel).toBe("ATTEN");
     expect(attenBadge.isAtten).toBe(true);
 
+    const faderBadge = getCalibrationBadgeConfig(
+      { type: "fader", name: "Crossfader", rotation: 45 },
+      CALIBRATION_CATEGORIES[3]
+    );
+    expect(faderBadge.badgeLabel).toBe("FADER");
+    expect(faderBadge.isFader).toBe(true);
+
+    expect(getDefaultControlSize("knob")).toBe(96);
+    expect(getDefaultControlSize("attenuator")).toBe(32);
+    expect(getDefaultControlSize("fader")).toBe(112);
+    saveRecentControlSize("fader", 290);
+    expect(resolveRecentControlSize("fader", [])).toBe(290);
+    const pizzaMod = { name: "Pizza", hp: 8, u: 3 };
+    const downsizedHoriz = resolveRecentControlSize("fader", [], null, {
+      module: pizzaMod,
+      rotation: 90,
+      x: 50,
+      y: 50,
+    });
+    expect(downsizedHoriz).toBeLessThan(160);
+    expect(
+      fitFaderSizeToContainer(290, { name: "Quadratt 1U", hp: 14, u: 1 }, 0)
+    ).toBeLessThan(150);
+    expect(formatFaderOrientation(0)).toBe("VERTICAL");
+    expect(formatFaderOrientation(90)).toBe("HORIZONTAL");
+    expect(formatFaderOrientation(-45)).toBe("DIAGONAL (-45°)");
+    expect(getControlScalePercent({ type: "fader", size: 112 })).toBe(100);
+    expect(
+      getControlMatchPeers({ id: "f1", type: "fader" }, [
+        { id: "f1", type: "fader", name: "A" },
+        { id: "f2", type: "fader", name: "B" },
+        { id: "k1", type: "knob", name: "C" },
+      ])
+    ).toHaveLength(1);
+
     const customBadge = getCalibrationBadgeConfig(
       { type: "custom", name: "Mode" },
-      CALIBRATION_CATEGORIES[3]
+      CALIBRATION_CATEGORIES[4]
     );
     expect(customBadge.badgeLabel).toBe("MODE");
 
