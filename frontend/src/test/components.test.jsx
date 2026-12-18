@@ -47,7 +47,7 @@ describe("Components & Workspaces Integration Suite", () => {
   it("renders Home login/signup screen and switches between Login and Signup views", () => {
     renderWithProviders(<App />, { route: "/" });
     expect(
-      screen.getByText(/Modular Synthesizer Patch Storage System/i)
+      screen.getByRole("heading", { name: /Modular Synthesizer Patch Storage System/i })
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("LOGIN"));

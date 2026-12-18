@@ -18,6 +18,10 @@ if (typeof window !== "undefined") {
       fillRect: vi.fn(),
       fillText: vi.fn(),
       clearRect: vi.fn(),
+      drawImage: vi.fn(),
+      translate: vi.fn(),
+      scale: vi.fn(),
+      measureText: vi.fn(() => ({ width: 8 })),
     }));
   }
 }

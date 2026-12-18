@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import logo from "../assets/images/logo/matrix-io-logo.png";
 import Button from "./ui/Button";
+import HeroLogo from "./ui/HeroLogo";
+import DecodeText from "./ui/DecodeText";
+import HeroCardEffects from "./ui/HeroCardEffects";
 import AuthForm from "./AuthForm";
 import { useAuth } from "../context/AuthContext";
 
@@ -41,12 +43,13 @@ export default function Home() {
   return (
     <div className="absolute inset-0 z-10 grid place-items-center p-6">
       <div
-        className={`matrix-glass-card relative z-10 flex flex-col items-center justify-center w-full max-w-[clamp(340px,48vw,860px)] ${
+        className={`matrix-glass-card matrix-glass-card--hero relative z-10 flex flex-col items-center justify-center w-full max-w-[clamp(340px,48vw,860px)] ${
           isHome
             ? "h-[clamp(360px,30.5vw,550px)]"
             : "min-h-[clamp(440px,34vw,620px)] h-auto py-[clamp(1.5rem,2.5vw,3rem)]"
         } p-[clamp(1.5rem,2.9vw,3.25rem)] rounded-2xl text-center`}
       >
+        <HeroCardEffects />
         <div
           className={`w-full flex transition-all duration-500 ease-in-out ${
             isHome
@@ -54,15 +57,7 @@ export default function Home() {
               : "flex-row justify-between items-center max-w-[clamp(260px,23.2vw,420px)] mb-[clamp(1rem,1.75vw,2rem)]"
           }`}
         >
-          <img
-            src={logo}
-            alt="MATRIX IO"
-            className={`w-auto object-contain transition-all duration-500 ease-in-out ${
-              isHome
-                ? "max-h-[clamp(130px,14vw,250px)] -mt-[clamp(18px,2.3vw,42px)] mb-0"
-                : "max-h-[clamp(36px,3.5vw,64px)]"
-            }`}
-          />
+          <HeroLogo compact={!isHome} />
 
           {!isHome && (
             <h2 className="font-mono text-[#00ffc4] text-[clamp(0.8rem,1vw,1.1rem)] tracking-widest uppercase animate-in fade-in duration-500">
@@ -73,7 +68,10 @@ export default function Home() {
 
         {isHome && (
           <h1 className="font-mono text-[clamp(0.75rem,1.1vw,1.25rem)] font-semibold text-[#00ffcc] tracking-[0.15em] uppercase mt-0 mb-[clamp(1.5rem,2.47vw,2.8rem)] animate-in fade-in duration-500">
-            Modular Synthesizer Patch Storage System
+            <DecodeText
+              text="Modular Synthesizer Patch Storage System"
+              doneClassName="hero-tagline-shimmer"
+            />
           </h1>
         )}
 
