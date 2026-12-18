@@ -44,6 +44,7 @@ export default function CalibrationView({
     handleKeyDown: handleSizeKeyDown,
   } = useControlSizeStepper(activeModule, handleResizeControl);
   const listRef = useRef(null);
+  const jumpBarRef = useRef(null);
 
   const {
     openKey: openMatchDropdownId,
@@ -100,9 +101,52 @@ export default function CalibrationView({
   }
 
   const allItems = [...jacks, ...customControls];
+  const populatedCategories = CALIBRATION_CATEGORIES.map((cat) => ({
+    cat,
+    items: sortControlsByName(allItems.filter(cat.filter)),
+  })).filter(({ items }) => items.length > 0);
+
+  const handleJumpToCategory = (catKey) => {
+    const targetEl = listRef.current?.querySelector(
+      `[data-calibration-category="${catKey}"]`
+    );
+    const scrollContainer = listRef.current?.closest(".sidebar-view");
+    if (!targetEl || !scrollContainer) return;
+
+    const stickyOffset = (jumpBarRef.current?.offsetHeight || 0) + 10;
+    const containerRect = scrollContainer.getBoundingClientRect();
+    const targetRect = targetEl.getBoundingClientRect();
+    const nextTop =
+      scrollContainer.scrollTop + (targetRect.top - containerRect.top) - stickyOffset;
+
+    scrollContainer.scrollTo({
+      top: Math.max(0, nextTop),
+      behavior: "smooth",
+    });
+  };
 
   return (
-    <div className="flex flex-col h-full min-h-0">
+    <div className="flex flex-col">
+      {populatedCategories.length > 1 && (
+        <nav
+          ref={jumpBarRef}
+          className="calibration-jump-bar"
+          aria-label="Jump to control category"
+        >
+          {populatedCategories.map(({ cat }) => (
+            <button
+              key={cat.key}
+              type="button"
+              onClick={() => handleJumpToCategory(cat.key)}
+              title={`Jump to ${cat.label}`}
+              className={`calibration-jump-pill calibration-jump-pill--${cat.key}`}
+            >
+              {cat.key.toUpperCase()}
+            </button>
+          ))}
+        </nav>
+      )}
+
       {/* HEADER */}
       <div id="calibration-header" className="mb-[10px] shrink-0">
         <div>
@@ -147,16 +191,17 @@ export default function CalibrationView({
             No controls added yet.
             <br />
             Click <strong>+ Input</strong>, <strong>+ Output</strong>,{" "}
-            <strong>+ Knob</strong>, <strong>+ Fader</strong>, or{" "}
-            <strong>+ Custom</strong>.
+            <strong>+ Knob</strong>, <strong>+ Fader</strong>,{" "}
+            <strong>+ Switch</strong>, or <strong>+ Custom</strong>.
           </div>
         ) : (
-          CALIBRATION_CATEGORIES.map((cat) => {
-            const groupItems = sortControlsByName(allItems.filter(cat.filter));
-            if (groupItems.length === 0) return null;
-
+          populatedCategories.map(({ cat, items: groupItems }) => {
             return (
-              <div key={cat.key} className="mb-2">
+              <div
+                key={cat.key}
+                data-calibration-category={cat.key}
+                className="mb-2"
+              >
                 <div
                   className={`calibration-group-title flex justify-between items-center ${cat.headerColorClass}`}
                 >

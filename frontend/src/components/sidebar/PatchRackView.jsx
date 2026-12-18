@@ -189,12 +189,16 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                         const currentLabel = positions[activeIdx];
 
                         if (isReadOnly) {
+                          const readOnlyKey = `${module.instanceId}-sw-${sw.id}`;
                           return (
                             <div key={sw.id} className="contents">
-                              <span className="text-xs font-mono text-[#ff6b00] font-semibold uppercase tracking-wider shrink-0 select-none">
+                              <span className="text-xs font-mono text-[#00ffc4] font-semibold uppercase tracking-wider shrink-0 select-none">
                                 {sw.name}:
                               </span>
-                              <div className="w-full inline-flex items-center px-2.5 py-1 text-sm font-mono font-bold rounded bg-[#10151f]/90 border border-[#2c3545] text-[#e1e6ed] min-w-0">
+                              <div
+                                data-dropdown-key={readOnlyKey}
+                                className="w-full inline-flex items-center px-2.5 py-1 text-sm font-mono font-bold rounded bg-[#10151f]/90 border border-[#2c3545] text-[#e1e6ed] min-w-0 transition-all duration-150"
+                              >
                                 <span className="truncate">
                                   {renderColorizedText(currentLabel)}
                                 </span>
@@ -209,7 +213,7 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                         return (
                           <div key={sw.id} className="contents">
                             <span
-                              className="text-xs font-mono text-[#ff6b00] font-semibold uppercase tracking-wider shrink-0 select-none"
+                              className="text-xs font-mono text-[#00ffc4] font-semibold uppercase tracking-wider shrink-0 select-none"
                               onClick={(e) => e.stopPropagation()}
                               onMouseEnter={() => setControlHoverGlow(sw.id, true)}
                               onMouseLeave={() => setControlHoverGlow(sw.id, false)}
@@ -229,8 +233,8 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                                 onClick={(e) => togglePopover(e, dropdownKey)}
                                 className={`w-full inline-flex items-center justify-between gap-1.5 px-2.5 py-1 text-sm font-mono font-bold rounded bg-[#10151f]/90 border transition-all duration-150 cursor-pointer min-w-0 ${
                                   isOpen
-                                    ? "border-[#ff6b00] shadow-[0_0_8px_rgba(255,107,0,0.3)] text-[#ff6b00]"
-                                    : "border-[#2c3545] hover:border-[#ff6b00]/70 text-[#e1e6ed]"
+                                    ? "border-[#00ffc4] shadow-[0_0_8px_rgba(0,255,196,0.3)] text-[#00ffc4]"
+                                    : "border-[#2c3545] hover:border-[#00ffc4]/70 text-[#e1e6ed]"
                                 } ${
                                   isLocked
                                     ? "opacity-60 cursor-not-allowed"
@@ -240,7 +244,7 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                                 <span className="truncate">
                                   {renderColorizedText(currentLabel)}
                                 </span>
-                                <span className="text-[9px] text-[#ff6b00]/80 transition-transform duration-150 shrink-0">
+                                <span className="text-[9px] text-[#00ffc4]/80 transition-transform duration-150 shrink-0">
                                   {isOpen && isDropUp ? "▲" : "▼"}
                                 </span>
                               </button>
@@ -283,7 +287,7 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                                           {renderColorizedText(posLabel)}
                                         </span>
                                         {isPosSelected && (
-                                          <i className="bi bi-check-lg text-[#ff6b00] ml-1.5 shrink-0 text-sm font-bold" />
+                                          <i className="bi bi-check-lg text-[#00ffc4] ml-1.5 shrink-0 text-sm font-bold" />
                                         )}
                                       </button>
                                     );

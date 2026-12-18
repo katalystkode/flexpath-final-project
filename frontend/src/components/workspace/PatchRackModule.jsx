@@ -8,6 +8,7 @@ import {
   getDefaultControlSize,
   resolveSwitchPositionIndex,
   resolveSwitchPositions,
+  setSwitchDropdownHoverGlow,
 } from "../../utils/moduleCalibrationUtils";
 import { HP_REM } from "../../utils/patchLayoutUtils";
 
@@ -177,6 +178,12 @@ export default function PatchRackModule({
               isLocked={isConnectionsLocked}
               isInteractive={true}
               onMouseDown={(e) => e.stopPropagation()}
+              onMouseEnter={() =>
+                setSwitchDropdownHoverGlow(module.instanceId, sw.id, true)
+              }
+              onMouseLeave={() =>
+                setSwitchDropdownHoverGlow(module.instanceId, sw.id, false)
+              }
               onClick={() => {
                 if (isConnectionsLocked) return;
                 onUpdateKnobValue?.(

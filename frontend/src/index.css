@@ -1006,6 +1006,113 @@ select option:hover {
   min-height: 54px;
 }
 
+.calibration-jump-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: rgba(14, 18, 25, 0.86);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  flex-shrink: 0;
+}
+
+.calibration-jump-pill {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  line-height: 1.2;
+  transition:
+    transform 0.14s ease,
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.calibration-jump-pill:hover {
+  transform: scale(1.06);
+}
+
+.calibration-jump-pill--input {
+  color: #00ffc4;
+  border-color: rgba(0, 255, 196, 0.45);
+  background: rgba(0, 255, 196, 0.1);
+}
+
+.calibration-jump-pill--input:hover {
+  background: rgba(0, 255, 196, 0.2);
+  box-shadow: 0 0 8px rgba(0, 255, 196, 0.35);
+}
+
+.calibration-jump-pill--output {
+  color: #ff0055;
+  border-color: rgba(255, 0, 85, 0.45);
+  background: rgba(255, 0, 85, 0.12);
+}
+
+.calibration-jump-pill--output:hover {
+  background: rgba(255, 0, 85, 0.22);
+  box-shadow: 0 0 8px rgba(255, 0, 85, 0.35);
+}
+
+.calibration-jump-pill--knob {
+  color: #39ff14;
+  border-color: rgba(57, 255, 20, 0.45);
+  background: rgba(57, 255, 20, 0.1);
+}
+
+.calibration-jump-pill--knob:hover {
+  background: rgba(57, 255, 20, 0.2);
+  box-shadow: 0 0 8px rgba(57, 255, 20, 0.35);
+}
+
+.calibration-jump-pill--fader {
+  color: #c04dff;
+  border-color: rgba(192, 77, 255, 0.45);
+  background: rgba(192, 77, 255, 0.12);
+}
+
+.calibration-jump-pill--fader:hover {
+  background: rgba(192, 77, 255, 0.22);
+  box-shadow: 0 0 8px rgba(192, 77, 255, 0.35);
+}
+
+.calibration-jump-pill--switch {
+  color: #ff6b00;
+  border-color: rgba(255, 107, 0, 0.45);
+  background: rgba(255, 107, 0, 0.12);
+}
+
+.calibration-jump-pill--switch:hover {
+  background: rgba(255, 107, 0, 0.22);
+  box-shadow: 0 0 8px rgba(255, 107, 0, 0.35);
+}
+
+.calibration-jump-pill--custom {
+  color: #bf55ec;
+  border-color: rgba(191, 85, 236, 0.45);
+  background: rgba(191, 85, 236, 0.12);
+}
+
+.calibration-jump-pill--custom:hover {
+  background: rgba(191, 85, 236, 0.22);
+  box-shadow: 0 0 8px rgba(191, 85, 236, 0.35);
+}
+
 .calibration-group-title {
   font-size: 1.05rem;
   font-weight: 700;
@@ -2082,12 +2189,26 @@ select option:hover {
 
 .jack-wrapper.switch-control:hover svg:not(.switch-resize-handle svg),
 .jack-wrapper.switch-control.svg-hover-glow svg:not(.switch-resize-handle svg) {
-  filter: drop-shadow(0 0 8px rgba(255, 107, 0, 0.85));
+  filter:
+    drop-shadow(0 0 5px #ff6b00)
+    drop-shadow(0 0 13px rgba(255, 107, 0, 0.85));
 }
 
 .jack-wrapper.switch-control.selected svg:not(.switch-resize-handle svg),
 .jack-wrapper.switch-control.active svg:not(.switch-resize-handle svg) {
-  filter: drop-shadow(0 0 11px rgba(255, 107, 0, 0.95));
+  filter:
+    drop-shadow(0 0 6px #ff6b00)
+    drop-shadow(0 0 16px rgba(255, 107, 0, 0.95));
+}
+
+.switch-dropdown-hover-glow:not(:has(> button)),
+.switch-dropdown-hover-glow > button {
+  border-color: #00ffc4 !important;
+  box-shadow: 0 0 10px rgba(0, 255, 196, 0.45);
+}
+
+.switch-dropdown-hover-glow > button {
+  color: #00ffc4;
 }
 
 .jack-wrapper.switch-control .switch-resize-handle {

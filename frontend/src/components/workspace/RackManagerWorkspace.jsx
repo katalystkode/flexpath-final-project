@@ -68,7 +68,7 @@ export default function RackManagerWorkspace() {
         storageKey="eurorack_rack_manager_zoom_v2"
       initialScale={1.0}
       baseScale={1.1}
-      minScale={0.5}
+      minScale={1.0}
       maxScale={2.5}
       step={0.05}
       canvasClassName="!p-4 !pb-0"

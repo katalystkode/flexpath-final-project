@@ -342,6 +342,14 @@ export function setControlHoverGlow(jackId, isHovering) {
   jackEl?.classList.toggle("svg-hover-glow", Boolean(isHovering));
 }
 
+// Toggles the sidebar dropdown highlight in Patch Studio / Saved Patches when hovering a switch SVG
+export function setSwitchDropdownHoverGlow(moduleInstanceId, switchId, isHovering) {
+  if (typeof document === "undefined" || !moduleInstanceId || !switchId) return;
+  const key = `${moduleInstanceId}-sw-${switchId}`;
+  const el = document.querySelector(`[data-dropdown-key="${key}"]`);
+  el?.classList.toggle("switch-dropdown-hover-glow", Boolean(isHovering));
+}
+
 export const MIN_FADER_SIZE = 32;
 export const MAX_FADER_SIZE = 300;
 export const MIN_SWITCH_SIZE = 20;
