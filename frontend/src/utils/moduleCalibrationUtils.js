@@ -301,12 +301,12 @@ export function enrichRackModule(rawMod, allModules = [], fallbackOwner = "user"
     ...rawMod,
     id: catalogMatch?.id ?? moduleId ?? rawMod.instanceId,
     moduleId: catalogMatch?.id ?? moduleId,
-    name: rawMod.name || catalogMatch?.name || String(moduleId || "Unknown Module"),
-    brand: rawMod.brand || rawMod.manufacturer || catalogMatch?.brand || "Unknown",
-    hp: Number(rawMod.hp ?? catalogMatch?.hp ?? 10),
-    u: Number(rawMod.u ?? catalogMatch?.u ?? 3),
-    type: rawMod.type || catalogMatch?.type || "",
-    image: rawMod.image || catalogMatch?.image || "",
+    name: catalogMatch?.name || rawMod.name || String(moduleId || "Unknown Module"),
+    brand: catalogMatch?.brand || rawMod.brand || rawMod.manufacturer || "Unknown",
+    hp: Number(catalogMatch?.hp ?? rawMod.hp ?? 10),
+    u: Number(catalogMatch?.u ?? rawMod.u ?? 3),
+    type: catalogMatch?.type || rawMod.type || "",
+    image: catalogMatch?.image || rawMod.image || "",
     username: rawMod.username || rawMod.owner || fallbackOwner,
     calibration:
       parsedCal && typeof parsedCal === "object"

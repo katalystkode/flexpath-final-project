@@ -175,9 +175,13 @@ export function useActiveRack(username, allModules = [], isAdmin = false) {
       if (!Array.isArray(prev) || prev.length === 0) return prev;
       let changed = false;
       const next = prev.map((mod) => {
-        if (mod.image && mod.name && mod.name !== String(mod.moduleId)) return mod;
         const enriched = enrichRackModule(mod, allModules, username);
-        if (enriched.image !== mod.image || enriched.name !== mod.name) {
+        if (
+          enriched.name !== mod.name ||
+          enriched.brand !== mod.brand ||
+          enriched.hp !== mod.hp ||
+          enriched.image !== mod.image
+        ) {
           changed = true;
           return enriched;
         }
