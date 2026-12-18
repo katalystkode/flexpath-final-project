@@ -27,8 +27,8 @@ export default function RotaryControl({
       } ${isSelected ? "selected active" : ""} ${cursorClass}`}
       data-jack-id={jack.id}
       style={{
-        width: `${knobDiameter}px`,
-        height: `${knobDiameter}px`,
+        width: `${knobDiameter / 16}rem`,
+        height: `${knobDiameter / 16}rem`,
         left: `${jack.x}%`,
         top: `${jack.y}%`,
       }}

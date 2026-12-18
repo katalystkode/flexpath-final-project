@@ -3,6 +3,7 @@ import { RackContext } from "../../context/RackContext";
 import { ModalContext } from "../../context/ModalContext";
 import useSmartPopover from "../../hooks/useSmartPopover";
 import useScrollToSelectedCard from "../../hooks/useScrollToSelectedCard";
+import useInlineControlEdit from "../../hooks/useInlineControlEdit";
 import { useModuleEditor } from "../../hooks/useModuleEditor";
 import {
   CALIBRATION_CATEGORIES,
@@ -13,6 +14,7 @@ import {
 } from "../../utils/moduleCalibrationUtils";
 import { renderColorizedText } from "../../utils/colorUtils";
 import { unlockedIcon, lockedIcon } from "../ui/LockIcons";
+import InlineControlEditor from "./InlineControlEditor";
 
 const getCalibrationCardSelector = (jackId) =>
   `.calibration-item[data-jack-id="${String(jackId).replace(/"/g, '\\"')}"]`;
@@ -28,7 +30,8 @@ export default function CalibrationView({
     setSelectedJackId,
   } = useContext(RackContext);
   const { openModal } = useContext(ModalContext);
-  const { handleResizeKnob, toggleCalibrationLock } = useModuleEditor();
+  const { commitCalibration, handleResizeKnob, toggleCalibrationLock } =
+    useModuleEditor();
   const listRef = useRef(null);
 
   const {
@@ -49,6 +52,27 @@ export default function CalibrationView({
     [activeRack]
   );
   const copyNum = activeModule ? copyNumbers[activeModule.instanceId] : null;
+  const isLocked = activeModule?.calibration?.isLocked === true;
+  const rawJacks = activeModule?.calibration?.jacks;
+  const jacks = useMemo(() => rawJacks || [], [rawJacks]);
+  const customControls = activeModule?.calibration?.customControls || [];
+
+  const orderedEditableItems = useMemo(
+    () =>
+      CALIBRATION_CATEGORIES.filter((cat) => cat.key !== "custom").flatMap(
+        (cat) => sortControlsByName(jacks.filter(cat.filter))
+      ),
+    [jacks]
+  );
+
+  const inlineEdit = useInlineControlEdit({
+    activeModule,
+    isLocked,
+    orderedEditableItems,
+    commitCalibration,
+    selectControl,
+  });
+
   /* EMPTY STATE */
   if (!activeModule) {
     return (
@@ -62,9 +86,6 @@ export default function CalibrationView({
     );
   }
 
-  const isLocked = activeModule.calibration?.isLocked === true;
-  const jacks = activeModule.calibration?.jacks || [];
-  const customControls = activeModule.calibration?.customControls || [];
   const allItems = [...jacks, ...customControls];
 
   return (
@@ -154,19 +175,41 @@ export default function CalibrationView({
                         )
                       : [];
 
+                    const isEditing = !isCustom && inlineEdit.editingId === item.id;
+
                     return (
                       <div
                         key={item.id}
                         data-jack-id={item.id}
-                        onClick={() =>
-                          selectControl?.(isSelected ? null : item.id)
-                        }
+                        onClick={() => {
+                          if (!isEditing) {
+                            selectControl?.(isSelected ? null : item.id);
+                          }
+                        }}
+                        onDoubleClick={() => {
+                          if (!isLocked && !isCustom) {
+                            inlineEdit.startEditing(item);
+                          }
+                        }}
                         onMouseEnter={() => setControlHoverGlow(item.id, true)}
                         onMouseLeave={() => setControlHoverGlow(item.id, false)}
                         className={`rack-module-card calibration-item group flex flex-col items-stretch relative ${
-                          isSelected ? "selected" : ""
+                          isSelected || isEditing ? "selected" : ""
                         } ${openMatchDropdownId === item.id ? "z-40" : "z-[1]"}`}
                       >
+                        {isEditing ? (
+                          <InlineControlEditor
+                            itemId={item.id}
+                            draftName={inlineEdit.draftName}
+                            setDraftName={inlineEdit.setDraftName}
+                            draftType={inlineEdit.draftType}
+                            setDraftType={inlineEdit.setDraftType}
+                            draftSignal={inlineEdit.draftSignal}
+                            setDraftSignal={inlineEdit.setDraftSignal}
+                            onSave={inlineEdit.saveEditing}
+                            onCancel={inlineEdit.cancelEditing}
+                          />
+                        ) : (
                         <div className="flex items-center justify-between w-full">
                           <div className="flex items-center gap-[12px] min-w-0 flex-1">
                             {/* CONTROL TYPE PILLS */}
@@ -236,9 +279,17 @@ export default function CalibrationView({
                                 className="edit-jack-btn"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  openModal("editControl", { item });
+                                  if (isCustom) {
+                                    openModal("editControl", { item });
+                                  } else {
+                                    inlineEdit.startEditing(item);
+                                  }
                                 }}
-                                title="Edit Control"
+                                title={
+                                  isCustom
+                                    ? "Edit Custom Parameter"
+                                    : "Edit Control (or Double-Click Card)"
+                                }
                               >
                                 &#9998;
                               </button>
@@ -256,9 +307,10 @@ export default function CalibrationView({
                             </div>
                           )}
                         </div>
+                        )}
 
                         {/* MATCH SIZE OF KNOB FEATURE */}
-                        {isRotary && isSelected && !isLocked && (
+                        {isRotary && isSelected && !isEditing && !isLocked && (
                           <div className="flex items-center justify-between w-full mt-[8px] pt-[8px] border-t border-dashed border-[rgba(255,255,255,0.1)]">
                             <span className="text-[0.85rem] text-[#94a3b8] font-medium">
                               Scale:{" "}

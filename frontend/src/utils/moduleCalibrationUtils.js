@@ -291,7 +291,8 @@ export function enrichRackModule(rawMod, allModules = [], fallbackOwner = "user"
   if (typeof parsedCal === "string") {
     try {
       parsedCal = JSON.parse(parsedCal || "{}");
-    } catch {
+    } catch (e) {
+      console.error("Failed to parse module calibration JSON:", e);
       parsedCal = null;
     }
   }

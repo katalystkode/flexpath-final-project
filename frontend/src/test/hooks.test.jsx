@@ -14,6 +14,7 @@ import useMarquee, { applyMarqueeMeasurement } from "../hooks/useMarquee";
 import useWorkspacePan from "../hooks/useWorkspacePan";
 import usePasswordChange from "../hooks/usePasswordChange";
 import useConnectionForm from "../hooks/useConnectionForm";
+import useInlineControlEdit from "../hooks/useInlineControlEdit";
 import { useActiveRack } from "../hooks/useActiveRack";
 import { usePatchStudio } from "../hooks/usePatchStudio";
 import {
@@ -508,5 +509,67 @@ describe("Custom Hooks Suite", () => {
     expect(
       forbiddenCalls.some((c) => c.auth === "Bearer user-jwt")
     ).toBe(true);
+  });
+
+  it("useInlineControlEdit renames, flips control types/signals, and advances on Save & Next", () => {
+    const jacks = [
+      { id: "j-1", name: "Jack 1", type: "input", signalType: "cv", x: 20, y: 80, size: "2.625rem" },
+      { id: "j-2", name: "Jack 2", type: "output", signalType: "audio", x: 80, y: 80, size: "2.625rem" },
+    ];
+    let activeMod = {
+      instanceId: "mod-1",
+      calibration: { isLocked: false, jacks, customControls: [] },
+    };
+    const commitCalibration = vi.fn((nextCal) => {
+      activeMod = { ...activeMod, calibration: nextCal };
+    });
+    const selectControl = vi.fn();
+
+    const { result, rerender } = renderHook(
+      ({ mod }) =>
+        useInlineControlEdit({
+          activeModule: mod,
+          isLocked: false,
+          orderedEditableItems: mod.calibration.jacks,
+          commitCalibration,
+          selectControl,
+        }),
+      { initialProps: { mod: activeMod } }
+    );
+
+    act(() => {
+      result.current.startEditing(jacks[0]);
+    });
+    expect(result.current.editingId).toBe("j-1");
+
+    act(() => {
+      result.current.setDraftName("1V/Oct");
+      result.current.setDraftType("output");
+      result.current.setDraftSignal("both");
+    });
+
+    // Save & Next (+1) commits j-1 and jumps straight to j-2
+    act(() => {
+      result.current.saveEditing(1);
+    });
+    expect(commitCalibration).toHaveBeenCalledTimes(1);
+    expect(activeMod.calibration.jacks[0]).toMatchObject({
+      name: "1V/Oct",
+      type: "output",
+      signalType: "both",
+    });
+    expect(result.current.editingId).toBe("j-2");
+    expect(selectControl).toHaveBeenLastCalledWith("j-2");
+
+    rerender({ mod: activeMod });
+    act(() => {
+      result.current.setDraftType("knob");
+    });
+    act(() => {
+      result.current.saveEditing(0);
+    });
+    expect(activeMod.calibration.jacks[1].type).toBe("knob");
+    expect(typeof activeMod.calibration.jacks[1].size).toBe("number");
+    expect(result.current.editingId).toBeNull();
   });
 });

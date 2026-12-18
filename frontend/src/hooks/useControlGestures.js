@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { useModuleEditor } from "./useModuleEditor";
+import { getRemInPixels } from "../utils/patchLayoutUtils";
 
 // Handles drag-to-reposition and corner-handle resize gestures for faceplate controls in Rack Manager
 export default function useControlGestures({
@@ -102,9 +103,11 @@ export default function useControlGestures({
       const centerY = rect.top + rect.height / 2;
       const startDist = Math.hypot(e.clientX - centerX, e.clientY - centerY);
 
+      const remScale = 16 / getRemInPixels();
+
       const onMouseMove = (moveEvent) => {
         const currentDist = Math.hypot(moveEvent.clientX - centerX, moveEvent.clientY - centerY);
-        const distDiff = currentDist - startDist;
+        const distDiff = (currentDist - startDist) * remScale;
         const newDiameter = Math.round(initialSize + distDiff * 2);
         const clampedSize = Math.max(20, Math.min(220, newDiameter));
 
@@ -113,9 +116,9 @@ export default function useControlGestures({
         }
         finalSize = clampedSize;
 
-        // Update visually without touching React state during drag
-        knobEl.style.width = `${clampedSize}px`;
-        knobEl.style.height = `${clampedSize}px`;
+        // Update visually in rem without touching React state during drag
+        knobEl.style.width = `${clampedSize / 16}rem`;
+        knobEl.style.height = `${clampedSize / 16}rem`;
       };
 
       const onMouseUp = () => {
