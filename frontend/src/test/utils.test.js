@@ -35,6 +35,7 @@ import {
   getControlScalePercent,
   getControlMatchPeers,
   sortRackModules,
+  filterRackModules,
   getModuleCustomControls,
   setControlHoverGlow,
   getModuleKey,
@@ -387,5 +388,22 @@ describe("patchCableUtils", () => {
     expect(
       getModuleSwitches({ instanceId: "m1", calibration: { jacks: [lever, slider] } })
     ).toHaveLength(2);
+
+    const rackList = [
+      { id: 1, name: "Beads", brand: "Mutable Instruments" },
+      { id: 2, name: "Filter 8", brand: "Joranalogue" },
+      { id: 3, name: "Batumi", brand: "Xaoc Devices" },
+      { id: 4, name: "Hertz Donut", brand: "Industrial Music Electronics" },
+    ];
+    expect(filterRackModules(rackList, "f", "name").map((m) => m.name)).toEqual([
+      "Filter 8",
+    ]);
+    expect(filterRackModules(rackList, "x", "brand").map((m) => m.name)).toEqual([
+      "Batumi",
+    ]);
+    expect(filterRackModules(rackList, "hertz", "brand").map((m) => m.name)).toEqual([
+      "Hertz Donut",
+    ]);
+    expect(filterRackModules(rackList, "", "name")).toHaveLength(4);
   });
 });

@@ -2,7 +2,7 @@ import { useContext, useEffect } from "react";
 import { RackContext } from "../../context/RackContext";
 import { ModalContext } from "../../context/ModalContext";
 import { useTheme } from "../../context/ThemeContext";
-import useControlKeyboardNudge from "../../hooks/useControlKeyboardNudge";
+import useControlKeyboardShortcuts from "../../hooks/useControlKeyboardShortcuts";
 import { getRackManagerFaceplateHeightRem } from "../../utils/patchLayoutUtils";
 import WorkspaceContainer from "./WorkspaceContainer";
 import ControlOverlay from "./ControlOverlay";
@@ -15,22 +15,19 @@ export default function RackManagerWorkspace() {
     selectedJackId,
     setSelectedJackId,
     setRackSidebarTab,
-    isRackLocked,
   } = useContext(RackContext);
-  const { activeModal } = useContext(ModalContext);
+  const { activeModal, openModal } = useContext(ModalContext);
   const { theme } = useTheme();
   const isMatrix = theme === "matrix";
   const faceplateHeightRem = getRackManagerFaceplateHeightRem(activeModule);
   const showControlHelper =
-    Boolean(activeModule) &&
-    !isRackLocked &&
-    activeModule.calibration?.isLocked !== true;
+    Boolean(activeModule) && activeModule.calibration?.isLocked !== true;
 
-  useControlKeyboardNudge({
+  useControlKeyboardShortcuts({
     activeModule,
     selectedJackId,
-    isRackLocked,
     isModalOpen: Boolean(activeModal),
+    onDeleteControl: (item) => openModal("deleteControl", { item }),
   });
 
   // Global listener to deselect control on mousedown anywhere except the control itself or sidebar

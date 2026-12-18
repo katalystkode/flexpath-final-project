@@ -17,7 +17,7 @@ import usePasswordChange from "../hooks/usePasswordChange";
 import useConnectionForm from "../hooks/useConnectionForm";
 import useInlineControlEdit from "../hooks/useInlineControlEdit";
 import useFaderSlideGesture from "../hooks/useFaderSlideGesture";
-import useControlKeyboardNudge from "../hooks/useControlKeyboardNudge";
+import useControlKeyboardShortcuts from "../hooks/useControlKeyboardShortcuts";
 import { useActiveRack, RACK_SYNC_DEBOUNCE_MS } from "../hooks/useActiveRack";
 import { AuthProvider } from "../context/AuthContext";
 import { DataContext } from "../context/DataContext";
@@ -637,9 +637,10 @@ describe("Custom Hooks Suite", () => {
     expect(onUpdateKnobValue).toHaveBeenLastCalledWith("pizza-1", "f-1", 0);
   });
 
-  it("useControlKeyboardNudge records 1 Undo per tap, 1 Undo per held glide, and debounces backend writes by 1500ms", async () => {
+  it("useControlKeyboardShortcuts records 1 Undo per tap, 1 Undo per held glide, debounces backend writes, and triggers Delete/Backspace", async () => {
     vi.useFakeTimers();
     const putCalls = [];
+    const onDeleteControl = vi.fn();
     globalThis.fetch = vi.fn(async (url, opts = {}) => {
       if (opts.method === "PUT" || opts.method === "POST") {
         putCalls.push({ url: String(url), method: opts.method });
@@ -663,11 +664,11 @@ describe("Custom Hooks Suite", () => {
 
     function NudgeHarness() {
       const rack = useContext(RackContext);
-      useControlKeyboardNudge({
+      useControlKeyboardShortcuts({
         activeModule: rack.activeModule,
         selectedJackId: "f-pizza",
-        isRackLocked: false,
         isModalOpen: false,
+        onDeleteControl,
       });
       return rack;
     }
@@ -748,10 +749,19 @@ describe("Custom Hooks Suite", () => {
     });
     expect(putCalls).toHaveLength(1);
 
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+    });
+    expect(onDeleteControl).toHaveBeenCalledTimes(2);
+    expect(onDeleteControl).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "f-pizza", name: "Shape" })
+    );
+
     vi.useRealTimers();
   });
 
-  it("useControlKeyboardNudge ignores keystrokes typed inside input fields", () => {
+  it("useControlKeyboardShortcuts ignores keystrokes typed inside input fields", () => {
     const setActiveRack = vi.fn();
     const mod = {
       instanceId: "m-1",
@@ -764,10 +774,9 @@ describe("Custom Hooks Suite", () => {
     };
     renderHook(
       () =>
-        useControlKeyboardNudge({
+        useControlKeyboardShortcuts({
           activeModule: mod,
           selectedJackId: "j-1",
-          isRackLocked: false,
           isModalOpen: false,
         }),
       {

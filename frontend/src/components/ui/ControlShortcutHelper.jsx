@@ -75,6 +75,13 @@ export default function ControlShortcutHelper() {
           <span className="rack-helper-action">Redo</span>
         </div>
 
+        <div className="rack-helper-row">
+          <kbd className="rack-helper-kbd">DELETE</kbd>
+          <span>/</span>
+          <kbd className="rack-helper-kbd">&#9003;</kbd>
+          <span className="rack-helper-action">Control</span>
+        </div>
+
         <button
           type="button"
           onClick={() => setCollapsedState(true)}

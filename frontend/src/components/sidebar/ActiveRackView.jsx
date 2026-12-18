@@ -1,7 +1,8 @@
-import { useContext, useMemo } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { RackContext } from "../../context/RackContext";
 import useSortControl from "../../hooks/useSortControl";
 import {
+  filterRackModules,
   getModuleCopyNumbers,
   sortRackModules,
 } from "../../utils/moduleCalibrationUtils";
@@ -23,10 +24,36 @@ export default function ActiveRackView() {
     defaultSortOrder: "asc",
   });
   const { sortBy, sortOrder } = sortControl;
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchInputRef = useRef(null);
+
+  useEffect(() => {
+    if (isSearchOpen) {
+      searchInputRef.current?.focus();
+    }
+  }, [isSearchOpen]);
+
+  const handleToggleSearch = () => {
+    setIsSearchOpen((prev) => {
+      if (prev) setSearchQuery("");
+      return !prev;
+    });
+  };
+
+  const handleCloseSearch = () => {
+    setSearchQuery("");
+    setIsSearchOpen(false);
+  };
 
   const sortedRack = useMemo(
     () => sortRackModules(activeRack, sortBy, sortOrder),
     [activeRack, sortBy, sortOrder]
+  );
+
+  const visibleRack = useMemo(
+    () => filterRackModules(sortedRack, searchQuery, sortBy),
+    [sortedRack, searchQuery, sortBy]
   );
 
   const copyNumbers = useMemo(
@@ -49,13 +76,25 @@ export default function ActiveRackView() {
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      {/* HEADER COUNT, SORT & LOCK */}
-      <div className="flex items-center justify-between mb-[13.2px] shrink-0">
-        <h2 className="text-[1.1rem] font-bold uppercase tracking-[1.1px] text-[#8a94a6] m-0">
+      {/* HEADER COUNT, SEARCH, SORT & LOCK */}
+      <div className="flex items-center justify-between mb-[10px] shrink-0 gap-1.5">
+        <h2 className="text-[0.98rem] font-bold uppercase tracking-[0.9px] text-[#8a94a6] m-0 whitespace-nowrap">
           Active Rack ({activeRack.length})
         </h2>
 
         <div className="flex items-center gap-1.5">
+          {activeRack.length > 0 && (
+            <button
+              type="button"
+              onClick={handleToggleSearch}
+              title={isSearchOpen ? "Close Rack Filter" : "Filter Active Rack"}
+              aria-label={isSearchOpen ? "Close Rack Filter" : "Filter Active Rack"}
+              className={`sidebar-search-btn ${isSearchOpen ? "active" : ""}`}
+            >
+              <i className="bi bi-search" aria-hidden="true" />
+            </button>
+          )}
+
           {activeRack.length > 0 && (
             <SortDropdown
               {...sortControl}
@@ -81,6 +120,48 @@ export default function ActiveRackView() {
         </div>
       </div>
 
+      {activeRack.length > 0 && (
+        <div
+          className={`active-rack-search-wrap ${
+            isSearchOpen ? "active-rack-search-wrap--open" : ""
+          }`}
+        >
+          <div className="active-rack-search-inner">
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  handleCloseSearch();
+                }
+              }}
+              placeholder="Search name or brand..."
+              aria-label="Filter active rack by name or brand"
+              tabIndex={isSearchOpen ? 0 : -1}
+              className="active-rack-search-input"
+              autoComplete="off"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  searchInputRef.current?.focus();
+                }}
+                title="Clear Filter"
+                aria-label="Clear Filter"
+                className="active-rack-search-clear"
+              >
+                &times;
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* EMPTY STATE */}
       {activeRack.length === 0 ? (
         <p className="empty-rack-msg text-center mt-3">
@@ -88,10 +169,14 @@ export default function ActiveRackView() {
           <br />
           Search above to add!
         </p>
+      ) : visibleRack.length === 0 ? (
+        <p className="empty-rack-msg text-center mt-3">
+          No modules match &ldquo;{searchQuery.trim()}&rdquo;.
+        </p>
       ) : (
         /* SORTED MODULE LIST */
         <div className="flex flex-col">
-          {sortedRack.map((module) => {
+          {visibleRack.map((module) => {
             const isSelected = activeModule?.instanceId === module.instanceId;
             const copyNum = copyNumbers[module.instanceId];
 

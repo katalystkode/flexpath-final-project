@@ -739,9 +739,18 @@ select option:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    transform 0.15s ease,
+    filter 0.15s ease;
   outline: none;
   color: #6b7280;
+}
+
+.sidebar-lock-btn:hover {
+  color: #00ffc4;
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 6px rgba(0, 255, 196, 0.55));
 }
 
 .sidebar-lock-btn:focus {
@@ -750,6 +759,104 @@ select option:hover {
 
 .sidebar-lock-btn.locked {
   color: #ff0055;
+}
+
+.sidebar-lock-btn.locked:hover {
+  color: #ff3377;
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 7px rgba(255, 0, 85, 0.65));
+}
+
+.sidebar-search-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 0.25rem 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #00ffc4;
+  font-size: 0.92rem;
+  line-height: 1;
+  transition:
+    transform 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.sidebar-search-btn:hover,
+.sidebar-search-btn.active {
+  transform: scale(1.06);
+  background: rgba(0, 255, 196, 0.12);
+  border-color: rgba(0, 255, 196, 0.55);
+  box-shadow: 0 0 10px rgba(0, 255, 196, 0.28);
+}
+
+.active-rack-search-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin-bottom: 0;
+  flex-shrink: 0;
+  transition:
+    grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease,
+    margin-bottom 0.22s ease;
+}
+
+.active-rack-search-wrap--open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-bottom: 10px;
+}
+
+.active-rack-search-inner {
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.active-rack-search-input {
+  width: 100%;
+  padding: 6px 28px 6px 10px;
+  border-radius: 7px;
+  background: rgba(14, 18, 25, 0.72);
+  border: 1px solid rgba(0, 255, 196, 0.35);
+  color: #e1e6ed;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.active-rack-search-input:focus {
+  border-color: #00ffc4;
+  box-shadow: 0 0 10px rgba(0, 255, 196, 0.22);
+}
+
+.active-rack-search-input::placeholder {
+  color: #6b7280;
+}
+
+.active-rack-search-clear {
+  position: absolute;
+  right: 6px;
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 2px 4px;
+  transition: color 0.15s ease;
+}
+
+.active-rack-search-clear:hover {
+  color: #00ffc4;
 }
 
 .sidebar-header {

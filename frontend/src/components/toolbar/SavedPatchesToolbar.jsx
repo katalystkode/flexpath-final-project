@@ -88,6 +88,20 @@ export default function SavedPatchesToolbar() {
       isPublic: isVault ? false : Boolean(activePatch.isPublic),
       author: patchAuthor,
     });
+
+    if (!isVault && activePatch.id) {
+      try {
+        const savedZoom = localStorage.getItem(
+          `eurorack_saved_patch_zoom_${activePatch.id}`
+        );
+        if (savedZoom !== null) {
+          localStorage.setItem("eurorack_patch_studio_zoom", savedZoom);
+        }
+      } catch (e) {
+        console.error("Failed to carry saved patch zoom to Patch Studio:", e);
+      }
+    }
+
     navigate("/patch-studio");
   };
 

@@ -5,17 +5,17 @@ import { clampFaderPositionToContainer } from "../utils/moduleCalibrationUtils";
 const NUDGE_STEP_PERCENT = 0.25;
 const FAST_NUDGE_STEP_PERCENT = NUDGE_STEP_PERCENT * 2;
 
-// Arrow-key nudging for the selected faceplate control in Rack Manager
-export default function useControlKeyboardNudge({
+// Keyboard shortcuts (arrow-key nudging and Delete/Backspace) for the selected control in Rack Manager
+export default function useControlKeyboardShortcuts({
   activeModule,
   selectedJackId,
-  isRackLocked = false,
   isModalOpen = false,
+  onDeleteControl,
 }) {
   const { handleUpdateCoordinates } = useModuleEditor(activeModule);
 
   useEffect(() => {
-    if (!activeModule || !selectedJackId || isRackLocked || isModalOpen) return;
+    if (!activeModule || !selectedJackId || isModalOpen) return;
     if (activeModule.calibration?.isLocked === true) return;
 
     const handleKeyDown = (e) => {
@@ -25,6 +25,19 @@ export default function useControlKeyboardNudge({
           "input, textarea, select, [contenteditable='true']"
         )
       ) {
+        return;
+      }
+
+      if (e.key === "Delete" || e.key === "Backspace") {
+        const jacks = activeModule.calibration?.jacks || [];
+        const customControls = activeModule.calibration?.customControls || [];
+        const targetItem =
+          jacks.find((j) => j.id === selectedJackId) ||
+          customControls.find((c) => c.id === selectedJackId);
+        if (!targetItem) return;
+
+        e.preventDefault();
+        onDeleteControl?.(targetItem);
         return;
       }
 
@@ -82,8 +95,8 @@ export default function useControlKeyboardNudge({
   }, [
     activeModule,
     selectedJackId,
-    isRackLocked,
     isModalOpen,
     handleUpdateCoordinates,
+    onDeleteControl,
   ]);
 }

@@ -244,6 +244,42 @@ export function sortRackModules(
   });
 }
 
+// Filters rack modules by name and brand, prioritizing matches on the active sort field first
+export function filterRackModules(sortedModules = [], query = "", sortBy = "name") {
+  const q = normStr(query);
+  if (!q) return sortedModules;
+
+  const isBrand = sortBy === "brand" || sortBy === "manufacturer";
+  const primaryPrefix = [];
+  const primaryContains = [];
+  const secondaryPrefix = [];
+  const secondaryContains = [];
+
+  (sortedModules || []).forEach((mod) => {
+    const nameField = normStr(mod.name);
+    const brandField = normStr(mod.brand || mod.manufacturer);
+    const primary = isBrand ? brandField : nameField;
+    const secondary = isBrand ? nameField : brandField;
+
+    if (primary.startsWith(q)) {
+      primaryPrefix.push(mod);
+    } else if (primary.includes(q)) {
+      primaryContains.push(mod);
+    } else if (secondary.startsWith(q)) {
+      secondaryPrefix.push(mod);
+    } else if (secondary.includes(q)) {
+      secondaryContains.push(mod);
+    }
+  });
+
+  return [
+    ...primaryPrefix,
+    ...primaryContains,
+    ...secondaryPrefix,
+    ...secondaryContains,
+  ];
+}
+
 export const sortControlsByName = (list = []) =>
   [...list].sort((a, b) =>
     (a.name || "").localeCompare(b.name || "", undefined, {
