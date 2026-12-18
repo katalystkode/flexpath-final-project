@@ -8,7 +8,7 @@ import usePasswordChange from "../../hooks/usePasswordChange";
 export default function SettingsModal() {
   const navigate = useNavigate();
   const { closeModal, openModal } = useContext(ModalContext);
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, isRainPaused, setIsRainPaused } = useTheme();
   const { currentUser, isAdmin, logout } = useAuth();
 
   const {
@@ -164,6 +164,35 @@ export default function SettingsModal() {
               />
             </label>
           </div>
+
+          {matrixEnabled && (
+            <div className="settings-row-inline !items-end pt-2 mt-1 border-t border-white/[0.06]">
+              <div>
+                <div className="settings-item-title">Pause Rain Animation</div>
+                <div className="settings-item-subtitle">
+                  Keep the digital rain backdrop visible as a still background.
+                </div>
+              </div>
+
+              <label className="settings-switch translate-y-[1px]">
+                <input
+                  type="checkbox"
+                  checked={isRainPaused}
+                  onChange={() => setIsRainPaused(!isRainPaused)}
+                />
+                <span
+                  className={`settings-switch-slider ${
+                    isRainPaused ? "active" : ""
+                  }`}
+                />
+                <span
+                  className={`settings-switch-knob ${
+                    isRainPaused ? "active" : ""
+                  }`}
+                />
+              </label>
+            </div>
+          )}
         </div>
 
         {/* ACCOUNT SECURITY & MANAGEMENT SECTION */}

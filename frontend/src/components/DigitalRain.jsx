@@ -1,9 +1,11 @@
 import { useContext, useEffect, useRef } from "react";
 import { ModalContext } from "../context/ModalContext";
+import { useTheme } from "../context/ThemeContext";
 import {
   KATAKANA,
   MATRIX_GLYPHS,
   MATRIX_FONT_FAMILY,
+  prefersReducedMotion,
   randomGlyph,
 } from "../utils/matrixGlyphs";
 
@@ -46,8 +48,11 @@ function buildSprites() {
 export default function DigitalRain() {
   const canvasRef = useRef(null);
   const modalCtx = useContext(ModalContext);
+  const themeCtx = useTheme();
   const isModalOpenRef = useRef(false);
   isModalOpenRef.current = Boolean(modalCtx?.activeModal);
+  const isRainPausedRef = useRef(false);
+  isRainPausedRef.current = Boolean(themeCtx?.isRainPaused);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -58,6 +63,8 @@ export default function DigitalRain() {
     let columns = [];
     let interval = null;
     let cancelled = false;
+    const reduceMotion = prefersReducedMotion();
+    const startStatic = reduceMotion || isRainPausedRef.current;
 
     // Each column keeps its own glyph per row, so the rain reveals a fixed grid that slowly mutates
     const resizeCanvas = () => {
@@ -66,7 +73,11 @@ export default function DigitalRain() {
       const columnCount = Math.ceil(canvas.width / FONT_SIZE);
       const rowCount = Math.ceil(canvas.height / FONT_SIZE) + 1;
       columns = Array.from({ length: columnCount }, (_, i) => {
-        const col = columns[i] || { y: 1, speed: randomSpeed(), cells: [] };
+        const col = columns[i] || {
+          y: startStatic ? Math.random() * (rowCount + TRAIL_ROWS) : 1,
+          speed: randomSpeed(),
+          cells: [],
+        };
         col.cells = Array.from(
           { length: rowCount },
           (_, r) => col.cells[r] ?? randomGlyph()
@@ -75,7 +86,6 @@ export default function DigitalRain() {
       });
     };
     resizeCanvas();
-    window.addEventListener("resize", resizeCanvas);
 
     const drawGlyph = (ch, colIndex, row) => {
       ctx.drawImage(
@@ -94,23 +104,34 @@ export default function DigitalRain() {
     };
 
     // Redraw every trail from scratch each frame, fading glyphs by age, so nothing smears or ghosts
-    const draw = () => {
-      // Pause canvas while a modal is open so modal typing stays lag-free
-      if (isModalOpenRef.current) return;
+    const draw = (advance = true) => {
+      // Pause canvas while a modal is open, paused in Settings, or the browser tab is hidden
+      if (
+        advance &&
+        (isModalOpenRef.current || isRainPausedRef.current || document.hidden)
+      ) {
+        return;
+      }
 
-      const mutations = Math.ceil(columns.length * 0.15);
-      for (let k = 0; k < mutations; k++) mutateTrailGlyph();
+      if (advance) {
+        const mutations = Math.ceil(columns.length * 0.15);
+        for (let k = 0; k < mutations; k++) mutateTrailGlyph();
+      }
 
       ctx.globalAlpha = 1;
       ctx.fillStyle = BG_COLOR;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       columns.forEach((col, i) => {
-        col.y += col.speed;
+        if (advance) col.y += col.speed;
         const head = Math.floor(col.y);
 
         // Only restart once the whole trail has left the screen so it never pops out
-        if ((head - TRAIL_ROWS) * FONT_SIZE > canvas.height && Math.random() > 0.975) {
+        if (
+          advance &&
+          (head - TRAIL_ROWS) * FONT_SIZE > canvas.height &&
+          Math.random() > 0.975
+        ) {
           col.y = 0;
           col.speed = randomSpeed();
           return;
@@ -128,6 +149,17 @@ export default function DigitalRain() {
       ctx.globalAlpha = 1;
     };
 
+    const handleResize = () => {
+      resizeCanvas();
+      if (
+        (reduceMotion || isRainPausedRef.current) &&
+        Object.keys(sprites).length > 0
+      ) {
+        draw(false);
+      }
+    };
+    window.addEventListener("resize", handleResize);
+
     // Explicitly load the rain font (it isn't used in the DOM) so sprites aren't baked in a fallback
     const fontReady = document.fonts
       ? document.fonts.load(`500 ${FONT_SIZE}px ${MATRIX_FONT_FAMILY}`, MATRIX_GLYPHS.join(""))
@@ -138,13 +170,20 @@ export default function DigitalRain() {
       .then(() => {
         if (cancelled) return;
         sprites = buildSprites();
+        if (reduceMotion) {
+          draw(false);
+          return;
+        }
+        if (isRainPausedRef.current) {
+          draw(false);
+        }
         interval = setInterval(draw, FRAME_MS);
       });
 
     return () => {
       cancelled = true;
       clearInterval(interval);
-      window.removeEventListener("resize", resizeCanvas);
+      window.removeEventListener("resize", handleResize);
     };
   }, []);
 

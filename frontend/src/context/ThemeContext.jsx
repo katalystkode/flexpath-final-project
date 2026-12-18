@@ -9,9 +9,19 @@ export const ThemeProvider = ({ children }) => {
     return saved === "false" ? "dark" : "matrix";
   });
 
+  const [isRainPaused, setIsRainPausedState] = useState(() => {
+    return localStorage.getItem("matrix_rain_paused") === "true";
+  });
+
   const changeTheme = (newTheme) => {
     setTheme(newTheme);
     localStorage.setItem("matrix_mode_enabled", newTheme === "matrix");
+  };
+
+  const setIsRainPaused = (paused) => {
+    const next = Boolean(paused);
+    setIsRainPausedState(next);
+    localStorage.setItem("matrix_rain_paused", String(next));
   };
 
   // Sync active theme to html tag dataset for CSS hooks if needed
@@ -22,6 +32,8 @@ export const ThemeProvider = ({ children }) => {
   const value = {
     theme,
     setTheme: changeTheme,
+    isRainPaused,
+    setIsRainPaused,
   };
 
   return (

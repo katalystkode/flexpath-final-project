@@ -1,4 +1,8 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
+
+const ZOOM_SAVE_DEBOUNCE_MS = 200;
+const PINCH_SENSITIVITY = 0.008;
+const PINCH_DELTA_THRESHOLD = 50;
 
 // Reads a saved zoom scale from localStorage if it falls within [minScale, maxScale]
 function readSavedZoom(storageKey, initialScale, minScale, maxScale) {
@@ -29,6 +33,9 @@ export default function useZoom(
     key: storageKey,
     scale: readSavedZoom(storageKey, initialScale, minScale, maxScale),
   }));
+  const pendingPinchDeltaRef = useRef(0);
+  const pinchRafRef = useRef(null);
+  const latestZoomRef = useRef({ key: storageKey, scale: zoomState.scale });
 
   // Synchronously resolve zoomScale during render when storageKey changes
   // so switching patches never paints a single frame at the previous patch's zoom
@@ -37,6 +44,7 @@ export default function useZoom(
     zoomScale = readSavedZoom(storageKey, initialScale, minScale, maxScale);
     setZoomState({ key: storageKey, scale: zoomScale });
   }
+  latestZoomRef.current = { key: storageKey, scale: zoomScale };
 
   const setZoomScale = useCallback(
     (valOrUpdater) => {
@@ -55,16 +63,36 @@ export default function useZoom(
     [storageKey, initialScale, minScale, maxScale],
   );
 
-  // Sync zoom scale to localStorage for the active storageKey
+  // Debounce localStorage writes so continuous pinch gestures never block the main thread
   useEffect(() => {
-    if (storageKey && zoomState.key === storageKey) {
+    if (!storageKey || zoomState.key !== storageKey) return;
+    const timer = setTimeout(() => {
       try {
         localStorage.setItem(storageKey, String(zoomState.scale));
       } catch (e) {
         console.error("Error saving zoom to localStorage:", e);
       }
-    }
+    }, ZOOM_SAVE_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
   }, [zoomState.key, zoomState.scale, storageKey]);
+
+  // Flush the latest zoom and cancel any queued pinch frame on unmount
+  useEffect(() => {
+    return () => {
+      if (pinchRafRef.current !== null) {
+        cancelAnimationFrame(pinchRafRef.current);
+        pinchRafRef.current = null;
+      }
+      const { key, scale } = latestZoomRef.current;
+      if (key) {
+        try {
+          localStorage.setItem(key, String(scale));
+        } catch (e) {
+          console.error("Error saving zoom to localStorage:", e);
+        }
+      }
+    };
+  }, []);
 
   const zoomIn = useCallback(() => {
     setZoomScale((prev) => clampScale(prev + step, minScale, maxScale));
@@ -83,11 +111,28 @@ export default function useZoom(
 
   const handleWheel = useCallback(
     (e) => {
-      // Only zoom if holding Ctrl/Cmd (standard mapping behavior)
+      // Only zoom if holding Ctrl/Cmd (standard trackpad pinch and Ctrl+wheel)
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        const delta = e.deltaY < 0 ? step : -step;
-        setZoomScale((prev) => clampScale(prev + delta, minScale, maxScale));
+        if (Math.abs(e.deltaY) >= PINCH_DELTA_THRESHOLD) {
+          const delta = e.deltaY < 0 ? step : -step;
+          setZoomScale((prev) => clampScale(prev + delta, minScale, maxScale));
+          return;
+        }
+
+        // Batch rapid trackpad pinch deltas into a single animation frame
+        pendingPinchDeltaRef.current += -e.deltaY * PINCH_SENSITIVITY;
+        if (pinchRafRef.current === null) {
+          pinchRafRef.current = requestAnimationFrame(() => {
+            pinchRafRef.current = null;
+            const accumulated = pendingPinchDeltaRef.current;
+            pendingPinchDeltaRef.current = 0;
+            if (accumulated === 0) return;
+            setZoomScale((prev) =>
+              clampScale(prev + accumulated, minScale, maxScale)
+            );
+          });
+        }
       }
     },
     [minScale, maxScale, step, setZoomScale],
