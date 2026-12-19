@@ -6,6 +6,7 @@ import useOutsideClick from "../hooks/useOutsideClick";
 import { DataContext } from "../context/DataContext";
 import { RackContext } from "../context/RackContext";
 import { PatchContext } from "../context/PatchContext";
+import { getModuleCopyNumbers } from "../utils/moduleCalibrationUtils";
 import Button from "./ui/Button";
 
 export default function SearchBar() {
@@ -41,6 +42,11 @@ export default function SearchBar() {
     if (!isRackManager || !Array.isArray(allModules)) return [];
     return [...new Set(allModules.map((m) => m.type).filter(Boolean))].sort();
   }, [isRackManager, allModules]);
+
+  const activeRackCopyNumbers = useMemo(
+    () => (isPatchStudio ? getModuleCopyNumbers(activeRack) : {}),
+    [isPatchStudio, activeRack]
+  );
 
   const activeTypeFilter = isRackManager ? selectedType : "";
 
@@ -243,6 +249,10 @@ export default function SearchBar() {
                 ? "In Patch"
                 : "+ Add";
 
+              const copyNum = isPatchStudio
+                ? activeRackCopyNumbers[item.instanceId]
+                : null;
+
               return (
                 <div
                   key={item.instanceId || item.id}
@@ -251,6 +261,11 @@ export default function SearchBar() {
                   <div className="flex flex-col">
                     <span className="font-medium text-[0.9rem] text-[#e1e6ed] font-sans">
                       {item.name}
+                      {copyNum && (
+                        <span className="ml-1.5 text-xs font-mono font-normal text-[#8a94a6]">
+                          ({copyNum})
+                        </span>
+                      )}
                     </span>
                     <span className="text-[0.75rem] text-[#7a8599] font-sans">
                       {item.brand || item.manufacturer || "Unknown"}

@@ -75,14 +75,14 @@ export default function ActiveRackView() {
   ];
 
   return (
-    <div className="flex flex-col h-full min-h-0">
-      {/* HEADER COUNT, SEARCH, SORT & LOCK */}
-      <div className="flex items-center justify-between mb-[10px] shrink-0 gap-1.5">
-        <h2 className="text-[0.98rem] font-bold uppercase tracking-[0.9px] text-[#8a94a6] m-0 whitespace-nowrap">
+    <div className="flex flex-col">
+      <div className="active-rack-sticky-header">
+        <div className="flex items-center justify-between gap-1.5 min-w-0">
+        <h2 className="text-[0.86rem] font-bold uppercase tracking-[0.4px] text-[#8a94a6] m-0 whitespace-nowrap min-w-0 truncate">
           Active Rack ({activeRack.length})
         </h2>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 shrink-0">
           {activeRack.length > 0 && (
             <button
               type="button"
@@ -98,6 +98,7 @@ export default function ActiveRackView() {
           {activeRack.length > 0 && (
             <SortDropdown
               {...sortControl}
+              compact
               fields={sortFields}
               sectionLabel="Sort Field"
               title={`Sort modules by: ${
@@ -161,6 +162,7 @@ export default function ActiveRackView() {
           </div>
         </div>
       )}
+      </div>
 
       {/* EMPTY STATE */}
       {activeRack.length === 0 ? (

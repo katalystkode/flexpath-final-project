@@ -115,6 +115,7 @@ export default function OledDisplayControl({
   const handleClick = (e) => {
     e.stopPropagation();
     if (mode === "patch") {
+      onClick?.(control.id);
       if (!isLocked && !isEditingText) {
         setOriginalValue(String(value ?? ""));
         setEditing(true);

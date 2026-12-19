@@ -128,6 +128,8 @@ body.rotating-fader {
 
 /* 4. ACTIVE DRAGGING (CLOSED FIST) */
 .cursor-grabbing,
+body.is-reordering-connections,
+body.is-reordering-connections *,
 .cursor-grab:active,
 :active.cursor-grab,
 .jack-wrapper.cursor-grab:active,
@@ -158,8 +160,27 @@ body.rotating-fader *,
   cursor: var(--cursor-grabbing) !important;
 }
 
+body.is-reordering-connections {
+  user-select: none !important;
+}
+
+.connection-drag-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.82;
+  transform: scale(1.02);
+  border-color: rgba(0, 255, 196, 0.75) !important;
+  background: rgba(16, 22, 33, 0.9) !important;
+  backdrop-filter: blur(12px);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.65),
+    0 0 18px rgba(0, 255, 196, 0.28) !important;
+}
+
 /* 5. DISABLED / LOCKED ELEMENTS */
 .cursor-not-allowed,
+.cursor-not-allowed *,
 :disabled,
 [disabled],
 [aria-disabled="true"],
@@ -800,22 +821,38 @@ select option:hover {
   box-shadow: 0 0 10px rgba(0, 255, 196, 0.28);
 }
 
+.active-rack-sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  margin: 0 0 10px 0;
+  border-radius: 8px;
+  background: rgba(14, 18, 25, 0.86);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  flex-shrink: 0;
+}
+
 .active-rack-search-wrap {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  margin-bottom: 0;
+  margin-top: 0;
   flex-shrink: 0;
   transition:
     grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.18s ease,
-    margin-bottom 0.22s ease;
+    margin-top 0.22s ease;
 }
 
 .active-rack-search-wrap--open {
   grid-template-rows: 1fr;
   opacity: 1;
-  margin-bottom: 10px;
+  margin-top: 8px;
 }
 
 .active-rack-search-inner {
@@ -867,6 +904,7 @@ select option:hover {
 
 .sidebar-header {
   margin-bottom: 11px;
+  padding-right: 19.2px;
   flex-shrink: 0;
 }
 
@@ -875,7 +913,7 @@ select option:hover {
   background: rgba(18, 22, 31, 0.5);
   border: none;
   border-radius: 8.8px;
-  padding: 3.3px;
+  padding: 0;
   gap: 4.4px;
   flex-shrink: 0;
   margin-bottom: 8.8px;
@@ -940,8 +978,57 @@ select option:hover {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding-right: 13.2px;
   padding-bottom: 17.6px;
+}
+
+.sidebar-back-to-top {
+  position: absolute;
+  bottom: 10px;
+  left: calc((100% - 19.2px) / 2);
+  transform: translate(-50%, 8px);
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(14, 18, 25, 0.88);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 255, 196, 0.35);
+  color: #00ffc4;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.55),
+    0 0 12px rgba(0, 255, 196, 0.16);
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition:
+    opacity 0.18s ease,
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.sidebar-back-to-top.visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+
+.sidebar-back-to-top:hover {
+  background: rgba(0, 255, 196, 0.14);
+  border-color: rgba(0, 255, 196, 0.75);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.6),
+    0 0 16px rgba(0, 255, 196, 0.35);
 }
 
 .empty-rack-msg {
@@ -1017,10 +1104,9 @@ select option:hover {
   top: 0;
   z-index: 30;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-evenly;
   align-items: center;
-  gap: 5px;
+  justify-content: space-between;
+  gap: 6px;
   padding: 6px 8px;
   margin-bottom: 8px;
   border-radius: 8px;
@@ -2226,12 +2312,15 @@ select option:hover {
 }
 
 .switch-dropdown-hover-glow:not(:has(> button)),
-.switch-dropdown-hover-glow > button {
+.switch-dropdown-hover-glow > button,
+.switch-dropdown-active-glow:not(:has(> button)),
+.switch-dropdown-active-glow > button {
   border-color: #00ffc4 !important;
   box-shadow: 0 0 10px rgba(0, 255, 196, 0.45);
 }
 
-.switch-dropdown-hover-glow > button {
+.switch-dropdown-hover-glow > button,
+.switch-dropdown-active-glow > button {
   color: #00ffc4;
 }
 

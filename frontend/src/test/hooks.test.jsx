@@ -435,21 +435,35 @@ describe("Custom Hooks Suite", () => {
     expect(studio.current.patchRack).toHaveLength(2);
 
     let conn;
+    let conn2;
     act(() => {
       conn = studio.current.addConnection({
         fromModuleInstanceId: "p-1",
         toModuleInstanceId: "p-2",
+      });
+      conn2 = studio.current.addConnection({
+        fromModuleInstanceId: "p-2",
+        toModuleInstanceId: "p-1",
       });
       studio.current.updateKnobValue("p-1", "k-1", 45);
       studio.current.updateCustomValue("p-1", "c-1", "Chord");
       studio.current.moveModuleHp("p-2", 0, 20);
       studio.current.reorderPatchRack("p-2", "p-1", "move-hp", 0, 0);
     });
-    expect(studio.current.connections).toHaveLength(1);
+    expect(studio.current.connections).toHaveLength(2);
+
+    act(() => {
+      studio.current.reorderConnections(conn2.id, conn.id, "before");
+    });
+    expect(studio.current.connections.map((c) => c.id)).toEqual([
+      conn2.id,
+      conn.id,
+    ]);
 
     act(() => {
       studio.current.updateConnection({ id: conn.id, color: "#ff007f" });
       studio.current.removeConnection(conn.id);
+      studio.current.removeConnection(conn2.id);
     });
     expect(studio.current.connections).toHaveLength(0);
 

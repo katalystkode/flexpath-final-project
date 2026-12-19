@@ -276,9 +276,14 @@ describe("Components & Workspaces Integration Suite", () => {
       "eurorack_kaotic_patch_rack",
       JSON.stringify([sampleMod1, sampleMod2])
     );
+    const sampleConn2 = {
+      ...sampleConn,
+      id: "conn-2",
+      color: "#ff007f",
+    };
     localStorage.setItem(
       "eurorack_kaotic_patch_connections",
-      JSON.stringify([sampleConn])
+      JSON.stringify([sampleConn, sampleConn2])
     );
     localStorage.setItem(
       "eurorack_kaotic_saved_patches",
@@ -379,6 +384,18 @@ describe("Components & Workspaces Integration Suite", () => {
     expect(document.querySelector(".button-mode-hud")).toBeFalsy();
     const connTabs = screen.getAllByText(/CONNECTIONS/i);
     fireEvent.click(connTabs[0]);
+    const connCards = document.querySelectorAll("[data-connection-id]");
+    expect(connCards.length).toBe(2);
+    fireEvent.mouseDown(connCards[0], { button: 0, clientY: 0 });
+    expect(document.body).toHaveClass("is-reordering-connections");
+    fireEvent.mouseMove(window, { clientY: 20 });
+    fireEvent.mouseUp(window, { clientY: 20 });
+    expect(document.body).not.toHaveClass("is-reordering-connections");
+    expect(
+      document.querySelectorAll("[data-connection-id]")[0].getAttribute(
+        "data-connection-id"
+      )
+    ).toBe("conn-2");
     fireEvent.click(screen.getByText("OPEN_addConnection"));
     expect(screen.getAllByText(/PATCH CONNECTION/i).length).toBeGreaterThan(0);
     u2();

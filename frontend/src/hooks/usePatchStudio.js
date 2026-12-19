@@ -57,7 +57,9 @@ export function usePatchStudio(username) {
   const [isConnectionsLocked, setIsConnectionsLocked] = useLocalStorage(connectionsLockKey, false);
   const [selectedModuleId, setSelectedModuleId] = useState(null);
   const [selectedConnectionId, setSelectedConnectionId] = useState(null);
+  const [focusedControlTarget, setFocusedControlTarget] = useState(null);
   const [activeOledKey, setActiveOledKey] = useState(null);
+  const [activeDropdownKey, setActiveDropdownKey] = useState(null);
   const [currentPatchMeta, setCurrentPatchMeta] = useLocalStorage(patchMetaKey, { name: "", bpm: "" });
 
   const initialPresent = useMemo(
@@ -217,6 +219,35 @@ export function usePatchStudio(username) {
     if (selectedConnectionId === connectionId) setSelectedConnectionId(null);
   };
 
+  // Reorder connections in the sidebar list (supports Undo/Redo)
+  const reorderConnections = (sourceId, targetId, position = "before") => {
+    if (isConnectionsLocked || !sourceId || !targetId || sourceId === targetId) {
+      return;
+    }
+    setPatchState((prev) => {
+      const list = prev.connections;
+      const sourceIdx = list.findIndex((c) => c.id === sourceId);
+      const targetIdx = list.findIndex((c) => c.id === targetId);
+      if (sourceIdx === -1 || targetIdx === -1) return prev;
+
+      const next = [...list];
+      const [moved] = next.splice(sourceIdx, 1);
+      const adjustedTargetIdx = next.findIndex((c) => c.id === targetId);
+      const insertIdx =
+        position === "after" ? adjustedTargetIdx + 1 : adjustedTargetIdx;
+
+      if (insertIdx === sourceIdx) return prev;
+      next.splice(insertIdx, 0, moved);
+      return { ...prev, connections: next };
+    });
+  };
+
+  const focusSidebarControl = (selector) => {
+    setSelectedConnectionId(null);
+    if (!selector) setActiveDropdownKey(null);
+    setFocusedControlTarget(selector ? { selector, ts: Date.now() } : null);
+  };
+
   // Start fresh new patch project with blank rack and workspace
   const startNewPatch = (meta = { name: "", bpm: "", notes: "" }) => {
     setPatchState({ patchRack: [], connections: [] });
@@ -224,6 +255,9 @@ export function usePatchStudio(username) {
     setIsLocked(false);
     setSelectedModuleId(null);
     setSelectedConnectionId(null);
+    setFocusedControlTarget(null);
+    setActiveOledKey(null);
+    setActiveDropdownKey(null);
   };
 
   // Clear entire patch (both modules and connections) when unlocked
@@ -237,10 +271,12 @@ export function usePatchStudio(username) {
     addModuleToPatchRack, removeModuleFromPatchRack,
     reorderPatchRack, moveModuleHp,
     connections, setConnections,
-    addConnection, updateConnection, removeConnection,
+    addConnection, updateConnection, removeConnection, reorderConnections,
     selectedConnectionId, setSelectedConnectionId,
     selectedModuleId, setSelectedModuleId,
+    focusedControlTarget, focusSidebarControl,
     activeOledKey, setActiveOledKey,
+    activeDropdownKey, setActiveDropdownKey,
     clearPatch, startNewPatch,
     currentPatchMeta, setCurrentPatchMeta,
     updateKnobValue, updateCustomValue,

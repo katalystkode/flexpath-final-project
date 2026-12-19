@@ -126,32 +126,49 @@ export default function CalibrationView({
     });
   };
 
+  const hasJumpBar = populatedCategories.length > 1;
+  const lockButton = (
+    <button
+      id="toggle-lock-btn"
+      onClick={toggleCalibrationLock}
+      title={
+        isLocked ? "Unlock Module Calibration" : "Lock Module Calibration"
+      }
+      className={`sidebar-lock-btn shrink-0 ${isLocked ? "locked" : ""}`}
+    >
+      {isLocked ? lockedIcon : unlockedIcon}
+    </button>
+  );
+
   return (
     <div className="flex flex-col">
-      {populatedCategories.length > 1 && (
+      {hasJumpBar && (
         <nav
           ref={jumpBarRef}
           className="calibration-jump-bar"
           aria-label="Jump to control category"
         >
-          {populatedCategories.map(({ cat }) => (
-            <button
-              key={cat.key}
-              type="button"
-              onClick={() => handleJumpToCategory(cat.key)}
-              title={`Jump to ${cat.label}`}
-              className={`calibration-jump-pill calibration-jump-pill--${cat.key}`}
-            >
-              {cat.key.toUpperCase()}
-            </button>
-          ))}
+          <div className="flex flex-wrap items-center justify-evenly gap-[5px] flex-1 min-w-0">
+            {populatedCategories.map(({ cat }) => (
+              <button
+                key={cat.key}
+                type="button"
+                onClick={() => handleJumpToCategory(cat.key)}
+                title={`Jump to ${cat.label}`}
+                className={`calibration-jump-pill calibration-jump-pill--${cat.key}`}
+              >
+                {cat.key.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          {lockButton}
         </nav>
       )}
 
       {/* HEADER */}
       <div id="calibration-header" className="mb-[10px] shrink-0">
         <div>
-          <div className="flex flex-col justify-center gap-0.5">
+          <div className="flex flex-col justify-center gap-0.5 min-w-0">
             <span className="text-[0.9rem] uppercase tracking-[1.2px] text-[#00ffc4] font-bold">
               {activeModule.brand ||
                 activeModule.manufacturer ||
@@ -166,18 +183,7 @@ export default function CalibrationView({
               )}
             </h3>
           </div>
-          <button
-            id="toggle-lock-btn"
-            onClick={toggleCalibrationLock}
-            title={
-              isLocked
-                ? "Unlock Module Calibration"
-                : "Lock Module Calibration"
-            }
-            className={`sidebar-lock-btn ${isLocked ? "locked" : ""}`}
-          >
-            {isLocked ? lockedIcon : unlockedIcon}
-          </button>
+          {!hasJumpBar && lockButton}
         </div>
       </div>
 

@@ -94,6 +94,7 @@ export default function PatchRackModule({
       onDragEnd={onDragEnd}
       onClick={(e) => {
         e.stopPropagation();
+        patchCtx?.setActiveDropdownKey?.(null);
         onSelect?.(module.instanceId);
       }}
       className={`group absolute top-0 bottom-0 flex items-center justify-center transition-[opacity,transform,filter] duration-150 ${
@@ -156,7 +157,7 @@ export default function PatchRackModule({
               key={knob.id}
               jack={{ ...knob, size: knobSize }}
               angle={currentAngle}
-              cursorClass={isConnectionsLocked ? "cursor-default" : "cursor-ns-resize"}
+              cursorClass={isConnectionsLocked ? "cursor-not-allowed" : "cursor-ns-resize"}
               title={titleText}
               isLocked={isConnectionsLocked}
               isInteractive={true}
@@ -180,7 +181,7 @@ export default function PatchRackModule({
               key={fader.id}
               jack={{ ...fader, size: faderLength }}
               value={currentVal}
-              cursorClass={isConnectionsLocked ? "cursor-default" : "cursor-grab"}
+              cursorClass={isConnectionsLocked ? "cursor-not-allowed" : "cursor-grab"}
               title={titleText}
               isLocked={isConnectionsLocked}
               isInteractive={true}
@@ -207,7 +208,7 @@ export default function PatchRackModule({
               key={sw.id}
               jack={{ ...sw, size: switchSize }}
               positionIndex={activeIdx}
-              cursorClass={isConnectionsLocked ? "cursor-default" : "cursor-pointer"}
+              cursorClass={isConnectionsLocked ? "cursor-not-allowed" : "cursor-pointer"}
               title={titleText}
               isLocked={isConnectionsLocked}
               isInteractive={true}
@@ -219,6 +220,11 @@ export default function PatchRackModule({
                 setSwitchDropdownHoverGlow(module.instanceId, sw.id, false)
               }
               onClick={() => {
+                const key = `${module.instanceId}-sw-${sw.id}`;
+                patchCtx?.setActiveDropdownKey?.(key);
+                patchCtx?.focusSidebarControl?.(
+                  `[data-dropdown-key="${key}"]`
+                );
                 if (isConnectionsLocked) return;
                 onUpdateKnobValue?.(
                   module.instanceId,
@@ -248,17 +254,24 @@ export default function PatchRackModule({
               }}
               onMouseLeave={() => {
                 setHoveredButtonId((prev) => (prev === ctrl.id ? null : prev));
-                if (!isHudOpen) {
-                  setButtonDropdownHoverGlow(module.instanceId, ctrl.id, false);
-                }
+                setButtonDropdownHoverGlow(module.instanceId, ctrl.id, false);
               }}
               onToggleHud={(open) => {
+                const key = `${module.instanceId}-${ctrl.id}`;
                 setOpenButtonHudId(open ? ctrl.id : null);
-                setButtonDropdownHoverGlow(module.instanceId, ctrl.id, open);
+                patchCtx?.setActiveDropdownKey?.(open ? key : null);
+                if (open) {
+                  patchCtx?.focusSidebarControl?.(
+                    `[data-dropdown-key="${key}"]`
+                  );
+                }
               }}
               onCloseHud={() => {
+                const key = `${module.instanceId}-${ctrl.id}`;
                 setOpenButtonHudId((prev) => (prev === ctrl.id ? null : prev));
-                setButtonDropdownHoverGlow(module.instanceId, ctrl.id, false);
+                patchCtx?.setActiveDropdownKey?.((prev) =>
+                  prev === key ? null : prev
+                );
               }}
               onSelectOption={(nextOpt) =>
                 patchCtx?.updateCustomValue?.(module.instanceId, ctrl.id, nextOpt)
@@ -274,7 +287,7 @@ export default function PatchRackModule({
             mode="patch"
             value={module.customValues?.[ctrl.id] ?? ""}
             isLocked={isConnectionsLocked}
-            cursorClass={isConnectionsLocked ? "cursor-default" : "cursor-text"}
+            cursorClass={isConnectionsLocked ? "cursor-not-allowed" : "cursor-text"}
             onMouseEnter={() => {
               setHoveredOledId(ctrl.id);
               setOledInputHoverGlow(module.instanceId, ctrl.id, true);
@@ -286,6 +299,12 @@ export default function PatchRackModule({
             onChangeValue={(nextVal) =>
               patchCtx?.updateCustomValue?.(module.instanceId, ctrl.id, nextVal)
             }
+            onClick={() => {
+              patchCtx?.setActiveDropdownKey?.(null);
+              patchCtx?.focusSidebarControl?.(
+                `[data-oled-input-key="${module.instanceId}-${ctrl.id}"]`
+              );
+            }}
             onEditingChange={(editing) => {
               const key = `${module.instanceId}-${ctrl.id}`;
               setEditingOledId((prev) =>

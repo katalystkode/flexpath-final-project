@@ -1,11 +1,14 @@
-import { useContext, useMemo } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { PatchContext } from "../../context/PatchContext";
 import { RackContext } from "../../context/RackContext";
 import { DataContext } from "../../context/DataContext";
 import { ModalContext } from "../../context/ModalContext";
 import useSmartPopover from "../../hooks/useSmartPopover";
+import useSortControl from "../../hooks/useSortControl";
+import useScrollToSelectedCard from "../../hooks/useScrollToSelectedCard";
 import {
   BUTTON_OFF_VALUE,
+  filterRackModules,
   getModuleCopyNumbers,
   getModuleCustomControls,
   getModuleSwitches,
@@ -14,9 +17,13 @@ import {
   resolveSwitchPositionIndex,
   resolveSwitchPositions,
   setControlHoverGlow,
+  sortRackModules,
 } from "../../utils/moduleCalibrationUtils";
 import { renderColorizedText } from "../../utils/colorUtils";
 import { unlockedIcon, lockedIcon } from "../ui/LockIcons";
+import SortDropdown from "../ui/SortDropdown";
+
+const getFocusedControlSelector = (target) => target?.selector || null;
 
 export default function PatchRackView({ readOnlyPatch } = {}) {
   const isReadOnly = readOnlyPatch !== undefined;
@@ -33,10 +40,58 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
     closePopover,
   } = useSmartPopover("data-dropdown-key", 210);
 
+  const sortControl = useSortControl({
+    storageKey: "eurorack_patch_rack_sort",
+    defaultSortBy: "name",
+    defaultSortOrder: "asc",
+  });
+  const { sortBy, sortOrder } = sortControl;
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchInputRef = useRef(null);
+  const listRef = useRef(null);
+  const focusedControlTarget = isReadOnly
+    ? null
+    : patchCtx.focusedControlTarget;
+
+  useScrollToSelectedCard(
+    listRef,
+    focusedControlTarget,
+    getFocusedControlSelector
+  );
+
+  useEffect(() => {
+    if (isSearchOpen) {
+      searchInputRef.current?.focus();
+    }
+  }, [isSearchOpen]);
+
+  const handleToggleSearch = () => {
+    setIsSearchOpen((prev) => {
+      if (prev) setSearchQuery("");
+      return !prev;
+    });
+  };
+
+  const handleCloseSearch = () => {
+    setSearchQuery("");
+    setIsSearchOpen(false);
+  };
+
   const patchRack = useMemo(
     () =>
       isReadOnly ? readOnlyPatch?.patchRack || [] : patchCtx.patchRack || [],
     [isReadOnly, readOnlyPatch, patchCtx.patchRack]
+  );
+
+  const sortedRack = useMemo(
+    () => sortRackModules(patchRack, sortBy, sortOrder),
+    [patchRack, sortBy, sortOrder]
+  );
+
+  const visibleRack = useMemo(
+    () => filterRackModules(sortedRack, searchQuery, sortBy),
+    [sortedRack, searchQuery, sortBy]
   );
 
   // Calculate copy numbers for duplicate modules: (1), (2), (3) etc.
@@ -44,6 +99,19 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
     () => getModuleCopyNumbers(patchRack),
     [patchRack]
   );
+
+  const sortFields = [
+    {
+      value: "name",
+      label: `Name (${sortOrder === "desc" ? "Z-A" : "A-Z"})`,
+      pillLabel: "Name",
+    },
+    {
+      value: "brand",
+      label: `Brand (${sortOrder === "desc" ? "Z-A" : "A-Z"})`,
+      pillLabel: "Brand",
+    },
+  ];
 
   if (isReadOnly && !readOnlyPatch) {
     return (
@@ -86,42 +154,109 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
 
   return (
     <div className="flex flex-col">
-      {/* HEADER COUNT, NOTE BUTTON & LOCK */}
-      <div className="flex items-center justify-between mb-[13.2px] shrink-0">
-        <h2 className="text-[1.1rem] font-bold uppercase tracking-[1.1px] text-[#8a94a6] m-0">
-          Patch Rack ({patchRack.length})
-        </h2>
-        <div className="flex items-center gap-2">
-          {hasNote && (
-            <button
-              type="button"
-              onClick={handleOpenNotes}
-              title={
-                isReadOnly
-                  ? "View Patch Note"
-                  : isLocked
-                  ? "View Patch Note (Locked)"
-                  : "View or Edit Patch Note"
-              }
-              className="sort-pill-btn px-2.5 py-1 rounded-md text-[13px] font-mono flex items-center gap-1.5 cursor-pointer"
-            >
-              <i className="bi bi-journal-text text-sm text-[#00ffc4]"></i>
-              <span className="uppercase tracking-wider font-semibold">
-                Notes
-              </span>
-            </button>
-          )}
-          {!isReadOnly && (
-            <button
-              id="toggle-patch-lock-btn"
-              onClick={() => setIsLocked((prev) => !prev)}
-              title={isLocked ? "Unlock Patch Rack" : "Lock Patch Rack"}
-              className={`sidebar-lock-btn ${isLocked ? "locked" : ""}`}
-            >
-              {isLocked ? lockedIcon : unlockedIcon}
-            </button>
-          )}
+      <div className="active-rack-sticky-header">
+        <div className="flex items-center justify-between gap-1.5 min-w-0">
+          <h2 className="text-[0.86rem] font-bold uppercase tracking-[0.4px] text-[#8a94a6] m-0 whitespace-nowrap min-w-0 truncate">
+            Patch Rack ({patchRack.length})
+          </h2>
+          <div className="flex items-center gap-1 shrink-0">
+            {hasNote && (
+              <button
+                type="button"
+                onClick={handleOpenNotes}
+                title={
+                  isReadOnly
+                    ? "View Patch Note"
+                    : isLocked
+                    ? "View Patch Note (Locked)"
+                    : "View or Edit Patch Note"
+                }
+                aria-label="Patch Notes"
+                className="sidebar-search-btn"
+              >
+                <i className="bi bi-journal-text" aria-hidden="true" />
+              </button>
+            )}
+            {patchRack.length > 0 && (
+              <button
+                type="button"
+                onClick={handleToggleSearch}
+                title={isSearchOpen ? "Close Rack Filter" : "Filter Patch Rack"}
+                aria-label={
+                  isSearchOpen ? "Close Rack Filter" : "Filter Patch Rack"
+                }
+                className={`sidebar-search-btn ${isSearchOpen ? "active" : ""}`}
+              >
+                <i className="bi bi-search" aria-hidden="true" />
+              </button>
+            )}
+            {patchRack.length > 0 && (
+              <SortDropdown
+                {...sortControl}
+                compact
+                fields={sortFields}
+                sectionLabel="Sort Field"
+                title={`Sort modules by: ${
+                  sortBy === "name" ? "Name" : "Brand"
+                } (${
+                  sortOrder === "desc" ? "Descending Z-A" : "Ascending A-Z"
+                })`}
+              />
+            )}
+            {!isReadOnly && (
+              <button
+                id="toggle-patch-lock-btn"
+                onClick={() => setIsLocked((prev) => !prev)}
+                title={isLocked ? "Unlock Patch Rack" : "Lock Patch Rack"}
+                className={`sidebar-lock-btn ${isLocked ? "locked" : ""}`}
+              >
+                {isLocked ? lockedIcon : unlockedIcon}
+              </button>
+            )}
+          </div>
         </div>
+
+        {patchRack.length > 0 && (
+          <div
+            className={`active-rack-search-wrap ${
+              isSearchOpen ? "active-rack-search-wrap--open" : ""
+            }`}
+          >
+            <div className="active-rack-search-inner">
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.stopPropagation();
+                    handleCloseSearch();
+                  }
+                }}
+                placeholder="Search name or brand..."
+                aria-label="Filter patch rack by name or brand"
+                tabIndex={isSearchOpen ? 0 : -1}
+                className="active-rack-search-input"
+                autoComplete="off"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    searchInputRef.current?.focus();
+                  }}
+                  title="Clear Filter"
+                  aria-label="Clear Filter"
+                  className="active-rack-search-clear"
+                >
+                  &times;
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* EMPTY STATE */}
@@ -137,10 +272,13 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
             </>
           )}
         </p>
+      ) : visibleRack.length === 0 ? (
+        <p className="empty-rack-msg text-center mt-3">
+          No modules match &ldquo;{searchQuery.trim()}&rdquo;.
+        </p>
       ) : (
-        /* MODULE LIST */
-        <div className="flex flex-col gap-2">
-          {patchRack.map((module) => {
+        <div ref={listRef} className="flex flex-col gap-2">
+          {visibleRack.map((module) => {
             const isSelected =
               String(selectedModuleId) === String(module.instanceId);
             const copyNum = copyNumbers[module.instanceId];
@@ -215,6 +353,9 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
 
                         const dropdownKey = `${module.instanceId}-sw-${sw.id}`;
                         const isOpen = openDropdownKey === dropdownKey;
+                        const isSwitchActive =
+                          !isReadOnly &&
+                          patchCtx?.activeDropdownKey === dropdownKey;
 
                         return (
                           <div key={sw.id} className="contents">
@@ -227,7 +368,11 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                               {sw.name}:
                             </span>
                             <div
-                              className="relative min-w-0"
+                              className={`relative min-w-0 ${
+                                isSwitchActive
+                                  ? "switch-dropdown-active-glow"
+                                  : ""
+                              }`}
                               data-dropdown-key={dropdownKey}
                               onClick={(e) => e.stopPropagation()}
                               onMouseEnter={() => setControlHoverGlow(sw.id, true)}
@@ -361,6 +506,9 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
 
                         const dropdownKey = `${module.instanceId}-${ctrl.id}`;
                         const isOpen = openDropdownKey === dropdownKey;
+                        const isButtonActive =
+                          !isReadOnly &&
+                          patchCtx?.activeDropdownKey === dropdownKey;
 
                         if (isDropdown && options.length > 0) {
                           return (
@@ -374,7 +522,11 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                                 {ctrl.name}:
                               </span>
                               <div
-                                className="relative min-w-0"
+                                className={`relative min-w-0 ${
+                                  isButtonActive
+                                    ? "switch-dropdown-active-glow"
+                                    : ""
+                                }`}
                                 data-dropdown-key={dropdownKey}
                                 onClick={(e) => e.stopPropagation()}
                                 onMouseEnter={() => setControlHoverGlow(ctrl.id, true)}

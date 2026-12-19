@@ -19,6 +19,7 @@ export default function PatchStudioWorkspace() {
     setSelectedConnectionId,
     selectedModuleId,
     setSelectedModuleId,
+    setActiveDropdownKey,
     updateKnobValue,
   } = useContext(PatchContext);
   const { activeRack } = useContext(RackContext);
@@ -64,7 +65,10 @@ export default function PatchStudioWorkspace() {
       step={0.05}
       canvasClassName="!items-start !pt-8 !pl-[10px] !pr-[87px]"
       editorClassName="!items-start !min-h-0 !min-w-0 !bg-transparent !backdrop-blur-none !shadow-none !pt-2 !pb-4 !px-0"
-      onClick={handleWorkspaceClick}
+      onClick={(e) => {
+        setActiveDropdownKey?.(null);
+        handleWorkspaceClick(e);
+      }}
     >
       {/* SIZED WORKSPACE WRAPPER */}
       <div

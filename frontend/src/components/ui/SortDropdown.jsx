@@ -19,6 +19,7 @@ export default function SortDropdown({
   onSelectFilter = null,
   filterSectionLabel = "Creator Filter",
   title = "Sort options",
+  compact = false,
 }) {
   const activeField =
     fields.find((f) => f.value === sortBy) || fields[0] || {};
@@ -35,9 +36,11 @@ export default function SortDropdown({
         type="button"
         onClick={() => setIsSortOpen((prev) => !prev)}
         title={title}
-        className={`sort-pill-btn px-2.5 py-1 rounded-md text-[13px] font-mono flex items-center gap-2 cursor-pointer ${
-          isSortOpen ? "open" : ""
-        }`}
+        className={`sort-pill-btn rounded-md font-mono flex items-center cursor-pointer ${
+          compact
+            ? "px-2 py-1 text-[12px] gap-1.5"
+            : "px-2.5 py-1 text-[13px] gap-2"
+        } ${isSortOpen ? "open" : ""}`}
       >
         <i className={`bi ${pillIcon} text-sm ${pillIconColor}`}></i>
         <span className="uppercase tracking-wider font-semibold">
