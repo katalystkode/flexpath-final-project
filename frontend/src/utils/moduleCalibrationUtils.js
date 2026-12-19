@@ -187,7 +187,7 @@ export const CALIBRATION_CATEGORIES = [
   {
     key: "custom",
     label: "Custom Parameters",
-    headerColorClass: "text-[#bf55ec]",
+    headerColorClass: "text-[#00ffc4]",
     pillClass: "jack-type-pill--custom",
     filter: (i) => i.type === "custom",
   },
@@ -202,6 +202,7 @@ export function getCalibrationBadgeConfig(item, category) {
   const isFader = item.type === "fader";
   const isSwitch = item.type === "switch";
   const isCustom = item.type === "custom";
+  const isOled = isOledControl(item);
 
   let badgeLabel = item.type.toUpperCase();
   let pillClass = category.pillClass;
@@ -218,10 +219,12 @@ export function getCalibrationBadgeConfig(item, category) {
     badgeLabel = item.switchStyle === "slider" ? "SLIDE" : "LEVER";
     pillClass = "jack-type-pill--switch";
   } else if (isCustom) {
-    badgeLabel = (item.name || item.controlSubtype || "CUSTOM").toUpperCase();
+    badgeLabel = isOled
+      ? "OLED"
+      : (item.name || item.controlSubtype || "CUSTOM").toUpperCase();
   }
 
-  return { badgeLabel, pillClass, isRotary, isAtten, isFader, isSwitch, isCustom };
+  return { badgeLabel, pillClass, isRotary, isAtten, isFader, isSwitch, isCustom, isOled };
 }
 
 /*
@@ -350,11 +353,28 @@ export function setSwitchDropdownHoverGlow(moduleInstanceId, switchId, isHoverin
   el?.classList.toggle("switch-dropdown-hover-glow", Boolean(isHovering));
 }
 
+// Toggles the sidebar text input highlight in Patch Studio / Saved Patches when hovering an OLED display
+export function setOledInputHoverGlow(moduleInstanceId, controlId, isHovering) {
+  if (typeof document === "undefined" || !moduleInstanceId || !controlId) return;
+  const key = `${moduleInstanceId}-${controlId}`;
+  const el = document.querySelector(`[data-oled-input-key="${key}"]`);
+  el?.classList.toggle("oled-input-hover-glow", Boolean(isHovering));
+}
+
 export const MIN_FADER_SIZE = 32;
 export const MAX_FADER_SIZE = 300;
 export const MIN_SWITCH_SIZE = 20;
 export const MAX_SWITCH_SIZE = 120;
 export const SLIDER_SWITCH_ASPECT = 0.62;
+export const DEFAULT_OLED_WIDTH = 72;
+export const DEFAULT_OLED_HEIGHT = 32;
+export const MIN_OLED_WIDTH = 28;
+export const MAX_OLED_WIDTH = 240;
+export const MIN_OLED_HEIGHT = 16;
+export const MAX_OLED_HEIGHT = 140;
+
+export const isOledControl = (ctrl) =>
+  ctrl?.type === "custom" && ctrl?.controlSubtype === "text";
 
 export const CONTROL_SIZE_DEFAULTS = {
   knob: 96,
@@ -505,6 +525,31 @@ export function clampFaderPositionToContainer(
   return {
     x: Number(((clampedXRem / faceplateWRem) * 100).toFixed(2)),
     y: Number(((clampedYRem / faceplateHRem) * 100).toFixed(2)),
+  };
+}
+
+// Clamps a top-left-anchored OLED display box within the module faceplate bounds
+export function clampOledPositionToFaceplate(
+  desiredXPercent,
+  desiredYPercent,
+  control = null,
+  module = null,
+  overlayEl = null
+) {
+  const { faceplateWRem, faceplateHRem } = resolveEditorContainerBoundsRem(
+    module,
+    overlayEl
+  );
+  const widthRem = (Number(control?.width) || DEFAULT_OLED_WIDTH) / 16;
+  const heightRem = (Number(control?.height) || DEFAULT_OLED_HEIGHT) / 16;
+  const maxX =
+    faceplateWRem > 0 ? Math.max(0, 100 - (widthRem / faceplateWRem) * 100) : 100;
+  const maxY =
+    faceplateHRem > 0 ? Math.max(0, 100 - (heightRem / faceplateHRem) * 100) : 100;
+
+  return {
+    x: Number(Math.max(0, Math.min(maxX, desiredXPercent)).toFixed(2)),
+    y: Number(Math.max(0, Math.min(maxY, desiredYPercent)).toFixed(2)),
   };
 }
 

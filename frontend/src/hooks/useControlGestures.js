@@ -1,13 +1,21 @@
 import { useCallback } from "react";
 import { useModuleEditor } from "./useModuleEditor";
 import {
+  DEFAULT_OLED_HEIGHT,
+  DEFAULT_OLED_WIDTH,
   MAX_FADER_SIZE,
+  MAX_OLED_HEIGHT,
+  MAX_OLED_WIDTH,
   MAX_SWITCH_SIZE,
   MIN_FADER_SIZE,
+  MIN_OLED_HEIGHT,
+  MIN_OLED_WIDTH,
   MIN_SWITCH_SIZE,
   SLIDER_SWITCH_ASPECT,
   clampFaderPositionToContainer,
+  clampOledPositionToFaceplate,
   getDefaultControlSize,
+  isOledControl,
 } from "../utils/moduleCalibrationUtils";
 import { getRemInPixels } from "../utils/patchLayoutUtils";
 
@@ -18,8 +26,12 @@ export default function useControlGestures({
   isLocked = false,
   onSelectControl,
 }) {
-  const { handleUpdateCoordinates, handleResizeControl, handleRotateFader } =
-    useModuleEditor(moduleData);
+  const {
+    handleUpdateCoordinates,
+    handleResizeControl,
+    handleResizeBox,
+    handleRotateFader,
+  } = useModuleEditor(moduleData);
 
   // Drag-and-drop repositioning handler
   const handleDragMouseDown = useCallback(
@@ -51,6 +63,7 @@ export default function useControlGestures({
       const grabOffsetX = e.clientX - startCenterX;
       const grabOffsetY = e.clientY - startCenterY;
       const isFader = jack.type === "fader";
+      const isOled = isOledControl(jack);
       const threshold = 3;
       let isDragging = false;
       let startX = e.clientX;
@@ -78,6 +91,20 @@ export default function useControlGestures({
             const desiredYPercent =
               ((moveEvent.clientY - grabOffsetY - rect.top) / rect.height) * 100;
             const clamped = clampFaderPositionToContainer(
+              desiredXPercent,
+              desiredYPercent,
+              jack,
+              moduleData,
+              wrapper
+            );
+            lastXPercent = clamped.x;
+            lastYPercent = clamped.y;
+          } else if (isOled) {
+            const desiredXPercent =
+              ((moveEvent.clientX - grabOffsetX - rect.left) / rect.width) * 100;
+            const desiredYPercent =
+              ((moveEvent.clientY - grabOffsetY - rect.top) / rect.height) * 100;
+            const clamped = clampOledPositionToFaceplate(
               desiredXPercent,
               desiredYPercent,
               jack,
@@ -318,9 +345,105 @@ export default function useControlGestures({
     card?.classList.toggle("svg-hover-glow", Boolean(isHovered));
   }, []);
 
+  // Independent width & height corner resize handler for OLED display boxes
+  const handleBoxResizeMouseDown = useCallback(
+    (e, controlData) => {
+      e.stopPropagation();
+      e.preventDefault();
+      onSelectControl?.(controlData.id);
+
+      const boxEl = e.currentTarget.closest(".jack-wrapper");
+      if (!boxEl) return;
+
+      document.body.classList.add("resizing-knob");
+
+      const initialW = Number(controlData.width) || DEFAULT_OLED_WIDTH;
+      const initialH = Number(controlData.height) || DEFAULT_OLED_HEIGHT;
+      let finalW = initialW;
+      let finalH = initialH;
+      let didResize = false;
+
+      const wrapper = overlayRef?.current;
+      const wrapperRect = wrapper?.getBoundingClientRect();
+      const zoomScale =
+        wrapper && wrapper.offsetWidth > 0 && wrapperRect
+          ? wrapperRect.width / wrapper.offsetWidth
+          : 1;
+      const unitScale = 16 / (getRemInPixels() * zoomScale);
+      const maxWidthForPos =
+        wrapperRect && wrapperRect.width > 0
+          ? Math.floor(
+              ((100 - (Number(controlData.x) || 0)) / 100) *
+                wrapperRect.width *
+                unitScale
+            )
+          : MAX_OLED_WIDTH;
+      const maxHeightForPos =
+        wrapperRect && wrapperRect.height > 0
+          ? Math.floor(
+              ((100 - (Number(controlData.y) || 0)) / 100) *
+                wrapperRect.height *
+                unitScale
+            )
+          : MAX_OLED_HEIGHT;
+      const effectiveMaxW = Math.max(
+        MIN_OLED_WIDTH,
+        Math.min(MAX_OLED_WIDTH, maxWidthForPos)
+      );
+      const effectiveMaxH = Math.max(
+        MIN_OLED_HEIGHT,
+        Math.min(MAX_OLED_HEIGHT, maxHeightForPos)
+      );
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const screenEl = boxEl.querySelector(".oled-display-screen");
+
+      const onMouseMove = (moveEvent) => {
+        const diffX = (moveEvent.clientX - startX) * unitScale;
+        const diffY = (moveEvent.clientY - startY) * unitScale;
+        const nextW = Math.max(
+          MIN_OLED_WIDTH,
+          Math.min(effectiveMaxW, Math.round(initialW + diffX))
+        );
+        const nextH = Math.max(
+          MIN_OLED_HEIGHT,
+          Math.min(effectiveMaxH, Math.round(initialH + diffY))
+        );
+
+        if (nextW !== initialW || nextH !== initialH) {
+          didResize = true;
+        }
+        finalW = nextW;
+        finalH = nextH;
+
+        boxEl.style.width = `${nextW / 16}rem`;
+        boxEl.style.height = `${nextH / 16}rem`;
+        if (screenEl) {
+          const fontRem = Math.max(0.48, Math.min(0.88, (nextH / 16) * 0.4));
+          screenEl.style.fontSize = `${fontRem}rem`;
+        }
+      };
+
+      const onMouseUp = () => {
+        window.removeEventListener("mousemove", onMouseMove);
+        window.removeEventListener("mouseup", onMouseUp);
+        document.body.classList.remove("resizing-knob");
+
+        if (didResize) {
+          handleResizeBox(controlData.id, finalW, finalH);
+        }
+      };
+
+      window.addEventListener("mousemove", onMouseMove);
+      window.addEventListener("mouseup", onMouseUp);
+    },
+    [overlayRef, onSelectControl, handleResizeBox]
+  );
+
   return {
     handleDragMouseDown,
     handleResizeMouseDown,
+    handleBoxResizeMouseDown,
     handleFaderResizeMouseDown,
     handleFaderRotateMouseDown,
     handleCardHover,

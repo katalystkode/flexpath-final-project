@@ -58,13 +58,33 @@ export function useModuleEditor(targetModule) {
     commitCalibration({ ...currentModule.calibration, jacks: updatedJacks });
   };
 
-  // Commits updated percentage (x, y) coordinates after dragging a jack or rotary control on the faceplate
+  // Commits updated percentage (x, y) coordinates after dragging a control or OLED display on the faceplate
   const handleUpdateCoordinates = (jackId, xPercent, yPercent, recordHistory = true) => {
     if (!currentModule) return;
-    const updatedJacks = (currentModule.calibration?.jacks || []).map((j) =>
-      j.id === jackId ? { ...j, x: xPercent, y: yPercent } : j
+    const cal = currentModule.calibration || DEFAULT_CALIBRATION;
+    const isInJacks = (cal.jacks || []).some((j) => j.id === jackId);
+    if (isInJacks) {
+      const updatedJacks = (cal.jacks || []).map((j) =>
+        j.id === jackId ? { ...j, x: xPercent, y: yPercent } : j
+      );
+      commitCalibration({ ...cal, jacks: updatedJacks }, recordHistory);
+      return;
+    }
+
+    const updatedCustom = (cal.customControls || []).map((c) =>
+      c.id === jackId ? { ...c, x: xPercent, y: yPercent } : c
     );
-    commitCalibration({ ...currentModule.calibration, jacks: updatedJacks }, recordHistory);
+    commitCalibration({ ...cal, customControls: updatedCustom }, recordHistory);
+  };
+
+  // Commits freeform width and height (in 1/16 rem units) for an OLED display box
+  const handleResizeBox = (controlId, width, height) => {
+    if (!currentModule) return;
+    const cal = currentModule.calibration || DEFAULT_CALIBRATION;
+    const updatedCustom = (cal.customControls || []).map((c) =>
+      c.id === controlId ? { ...c, width, height } : c
+    );
+    commitCalibration({ ...cal, customControls: updatedCustom });
   };
 
   // Appends a newly plotted input jack, output jack, knob, or attenuator to the module's calibration
@@ -91,6 +111,7 @@ export function useModuleEditor(targetModule) {
   return {
     commitCalibration,
     handleResizeControl,
+    handleResizeBox,
     handleRotateFader,
     handleUpdateCoordinates,
     addControl,

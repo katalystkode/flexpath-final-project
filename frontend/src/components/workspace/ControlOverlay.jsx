@@ -3,16 +3,22 @@ import JackControl from "../controls/JackControl";
 import RotaryControl from "../controls/RotaryControl";
 import FaderControl from "../controls/FaderControl";
 import SwitchControl from "../controls/SwitchControl";
+import OledDisplayControl from "../controls/OledDisplayControl";
 import useControlGestures from "../../hooks/useControlGestures";
+import { isOledControl } from "../../utils/moduleCalibrationUtils";
 
 export default function ControlOverlay({ moduleData, selectedJackId, onSelectControl }) {
   const overlayRef = useRef(null);
   const isLocked = moduleData?.calibration?.isLocked === true;
   const jacks = moduleData?.calibration?.jacks || [];
+  const oledControls = (
+    moduleData?.calibration?.customControls || []
+  ).filter(isOledControl);
 
   const {
     handleDragMouseDown,
     handleResizeMouseDown,
+    handleBoxResizeMouseDown,
     handleFaderResizeMouseDown,
     handleFaderRotateMouseDown,
     handleCardHover,
@@ -91,6 +97,22 @@ export default function ControlOverlay({ moduleData, selectedJackId, onSelectCon
           />
         );
       })}
+
+      {oledControls.map((ctrl) => (
+        <OledDisplayControl
+          key={ctrl.id}
+          control={ctrl}
+          mode="editor"
+          isSelected={ctrl.id === selectedJackId}
+          isLocked={isLocked}
+          cursorClass={isLocked ? "cursor-pointer" : "cursor-grab"}
+          onClick={onSelectControl}
+          onMouseDown={(e) => handleDragMouseDown(e, ctrl)}
+          onResizeMouseDown={handleBoxResizeMouseDown}
+          onMouseEnter={() => handleCardHover(ctrl.id, true)}
+          onMouseLeave={() => handleCardHover(ctrl.id, false)}
+        />
+      ))}
     </div>
   );
 }

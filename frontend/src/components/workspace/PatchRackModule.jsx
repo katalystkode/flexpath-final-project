@@ -1,13 +1,18 @@
+import { useContext, useState } from "react";
+import { PatchContext } from "../../context/PatchContext";
 import RotaryControl from "../controls/RotaryControl";
 import FaderControl from "../controls/FaderControl";
 import SwitchControl from "../controls/SwitchControl";
+import OledDisplayControl from "../controls/OledDisplayControl";
 import useKnobTurnGesture from "../../hooks/useKnobTurnGesture";
 import useFaderSlideGesture from "../../hooks/useFaderSlideGesture";
 import {
   cycleSwitchPositionIndex,
   getDefaultControlSize,
+  isOledControl,
   resolveSwitchPositionIndex,
   resolveSwitchPositions,
+  setOledInputHoverGlow,
   setSwitchDropdownHoverGlow,
 } from "../../utils/moduleCalibrationUtils";
 import { HP_REM } from "../../utils/patchLayoutUtils";
@@ -33,6 +38,10 @@ export default function PatchRackModule({
   const moduleWidthRem = moduleHp * HP_REM;
   const moduleLeftRem = (module.hpPosition ?? 0) * HP_REM;
 
+  const [editingOledId, setEditingOledId] = useState(null);
+  const [hoveredOledId, setHoveredOledId] = useState(null);
+  const isOledInteraction = Boolean(editingOledId || hoveredOledId);
+  const patchCtx = useContext(PatchContext);
   const currentMod = liveModule || module;
   const allControls = currentMod?.calibration?.jacks || [];
   const knobs = allControls.filter(
@@ -40,6 +49,9 @@ export default function PatchRackModule({
   );
   const faders = allControls.filter((j) => j.type === "fader");
   const switches = allControls.filter((j) => j.type === "switch");
+  const oledControls = (
+    currentMod?.calibration?.customControls || []
+  ).filter(isOledControl);
 
   const { handleKnobMouseDown, handleKnobDoubleClick } = useKnobTurnGesture({
     module,
@@ -56,9 +68,15 @@ export default function PatchRackModule({
   return (
     <div
       data-module-instance-id={module.instanceId}
-      data-draggable-module={!isLocked ? "true" : undefined}
-      draggable={!isLocked}
-      onDragStart={(e) => onDragStart(e, module)}
+      data-draggable-module={!isLocked && !isOledInteraction ? "true" : undefined}
+      draggable={!isLocked && !isOledInteraction}
+      onDragStart={(e) => {
+        if (isOledInteraction || e.target?.closest?.(".oled-display-control")) {
+          e.preventDefault();
+          return;
+        }
+        onDragStart(e, module);
+      }}
       onDragEnd={onDragEnd}
       onClick={(e) => {
         e.stopPropagation();
@@ -195,6 +213,37 @@ export default function PatchRackModule({
             />
           );
         })}
+
+        {oledControls.map((ctrl) => (
+          <OledDisplayControl
+            key={ctrl.id}
+            control={ctrl}
+            mode="patch"
+            value={module.customValues?.[ctrl.id] ?? ""}
+            isLocked={isConnectionsLocked}
+            cursorClass={isConnectionsLocked ? "cursor-default" : "cursor-text"}
+            onMouseEnter={() => {
+              setHoveredOledId(ctrl.id);
+              setOledInputHoverGlow(module.instanceId, ctrl.id, true);
+            }}
+            onMouseLeave={() => {
+              setHoveredOledId((prev) => (prev === ctrl.id ? null : prev));
+              setOledInputHoverGlow(module.instanceId, ctrl.id, false);
+            }}
+            onChangeValue={(nextVal) =>
+              patchCtx?.updateCustomValue?.(module.instanceId, ctrl.id, nextVal)
+            }
+            onEditingChange={(editing) => {
+              const key = `${module.instanceId}-${ctrl.id}`;
+              setEditingOledId((prev) =>
+                editing ? ctrl.id : prev === ctrl.id ? null : prev
+              );
+              patchCtx?.setActiveOledKey?.((prev) =>
+                editing ? key : prev === key ? null : prev
+              );
+            }}
+          />
+        ))}
       </div>
     </div>
   );

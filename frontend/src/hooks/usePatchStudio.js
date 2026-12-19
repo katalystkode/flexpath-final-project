@@ -57,6 +57,7 @@ export function usePatchStudio(username) {
   const [isConnectionsLocked, setIsConnectionsLocked] = useLocalStorage(connectionsLockKey, false);
   const [selectedModuleId, setSelectedModuleId] = useState(null);
   const [selectedConnectionId, setSelectedConnectionId] = useState(null);
+  const [activeOledKey, setActiveOledKey] = useState(null);
   const [currentPatchMeta, setCurrentPatchMeta] = useLocalStorage(patchMetaKey, { name: "", bpm: "" });
 
   const initialPresent = useMemo(
@@ -239,6 +240,7 @@ export function usePatchStudio(username) {
     addConnection, updateConnection, removeConnection,
     selectedConnectionId, setSelectedConnectionId,
     selectedModuleId, setSelectedModuleId,
+    activeOledKey, setActiveOledKey,
     clearPatch, startNewPatch,
     currentPatchMeta, setCurrentPatchMeta,
     updateKnobValue, updateCustomValue,

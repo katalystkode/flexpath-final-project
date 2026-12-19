@@ -60,6 +60,9 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
   const setIsLocked = patchCtx.setIsLocked;
   const updateCustomValue = patchCtx.updateCustomValue;
   const updateKnobValue = patchCtx.updateKnobValue;
+  const activeOledKey = isReadOnly
+    ? null
+    : patchCtx.activeOledKey;
 
   const notesText = isReadOnly
     ? readOnlyPatch?.notes
@@ -312,12 +315,16 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                           (isReadOnly ? "—" : "");
 
                         if (isReadOnly) {
+                          const inputKey = `${module.instanceId}-${ctrl.id}`;
                           return (
                             <div key={ctrl.id} className="contents">
                               <span className="text-xs font-mono text-[#00ffc4] font-semibold uppercase tracking-wider shrink-0 select-none">
                                 {ctrl.name}:
                               </span>
-                              <div className="w-full inline-flex items-center px-2.5 py-1 text-sm font-mono font-bold rounded bg-[#10151f]/90 border border-[#2c3545] text-[#e1e6ed] min-w-0">
+                              <div
+                                data-oled-input-key={inputKey}
+                                className="w-full inline-flex items-center px-2.5 py-1 text-sm font-mono font-bold rounded bg-[#10151f]/90 border border-[#2c3545] text-[#e1e6ed] min-w-0 transition-all duration-150"
+                              >
                                 <span className="truncate">
                                   {renderColorizedText(String(currentVal))}
                                 </span>
@@ -416,41 +423,54 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                           );
                         }
 
-                        // TEXT PARAMETER INPUT
+                        // OLED DISPLAY PARAMETER INPUT
                         if (isText || !options.length) {
+                          const inputKey = `${module.instanceId}-${ctrl.id}`;
+                          const controlledVal = module.customValues?.[ctrl.id] ?? "";
+                          const isActiveOled = activeOledKey === inputKey;
                           return (
                             <div key={ctrl.id} className="contents">
                               <span
                                 className="text-xs font-mono text-[#00ffc4] font-semibold uppercase tracking-wider shrink-0 select-none"
                                 onClick={(e) => e.stopPropagation()}
+                                onMouseEnter={() => setControlHoverGlow(ctrl.id, true)}
+                                onMouseLeave={() => setControlHoverGlow(ctrl.id, false)}
                               >
                                 {ctrl.name}:
                               </span>
                               <input
-                                key={`${module.instanceId}-${ctrl.id}-${currentVal}`}
+                                data-oled-input-key={inputKey}
                                 type="text"
                                 disabled={isLocked}
-                                defaultValue={currentVal}
+                                value={controlledVal}
                                 placeholder={
-                                  ctrl.placeholder || "Enter notes..."
+                                  ctrl.placeholder || "Enter value..."
                                 }
                                 onClick={(e) => e.stopPropagation()}
-                                onBlur={(e) => {
-                                  if (e.target.value !== currentVal) {
-                                    updateCustomValue?.(
-                                      module.instanceId,
-                                      ctrl.id,
-                                      e.target.value
-                                    );
+                                onMouseEnter={() => setControlHoverGlow(ctrl.id, true)}
+                                onMouseLeave={(e) => {
+                                  if (document.activeElement !== e.currentTarget) {
+                                    setControlHoverGlow(ctrl.id, false);
                                   }
                                 }}
+                                onFocus={() => setControlHoverGlow(ctrl.id, true)}
+                                onBlur={() => setControlHoverGlow(ctrl.id, false)}
+                                onChange={(e) =>
+                                  updateCustomValue?.(
+                                    module.instanceId,
+                                    ctrl.id,
+                                    e.target.value
+                                  )
+                                }
                                 onKeyDown={(e) => {
                                   e.stopPropagation();
                                   if (e.key === "Enter") {
                                     e.currentTarget.blur();
                                   }
                                 }}
-                                className="w-full px-2.5 py-1 text-sm font-mono bg-[#10151f]/90 border border-[#2c3545] focus:border-[#00ffc4] text-[#e1e6ed] rounded outline-none min-w-0"
+                                className={`w-full px-2.5 py-1 text-sm font-mono bg-[#10151f]/90 border border-[#2c3545] focus:border-[#00ffc4] focus:shadow-[0_0_10px_rgba(0,255,196,0.45)] text-[#e1e6ed] rounded outline-none min-w-0 transition-all duration-150 ${
+                                  isActiveOled ? "oled-input-active-glow" : ""
+                                }`}
                               />
                             </div>
                           );

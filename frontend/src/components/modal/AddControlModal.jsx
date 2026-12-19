@@ -4,6 +4,8 @@ import { RackContext } from "../../context/RackContext";
 import { useModuleEditor } from "../../hooks/useModuleEditor";
 import ColorKeywordTip from "../ui/ColorKeywordTip";
 import {
+  DEFAULT_OLED_HEIGHT,
+  DEFAULT_OLED_WIDTH,
   resolveRecentControlSize,
   saveRecentControlSize,
 } from "../../utils/moduleCalibrationUtils";
@@ -89,9 +91,15 @@ export default function AddControlModal(props) {
         options: customSubtype === "dropdown" ? filteredOptions : [],
         x: initialX,
         y: initialY,
+        ...(customSubtype === "text"
+          ? { width: DEFAULT_OLED_WIDTH, height: DEFAULT_OLED_HEIGHT }
+          : {}),
       };
 
       addCustomControl(newCustom);
+      if (customSubtype === "text") {
+        setSelectedJackId(newCustom.id);
+      }
       closeModal();
       return;
     }
@@ -163,7 +171,7 @@ export default function AddControlModal(props) {
     : isCustom
     ? isDropdown
       ? "Configure Fixed Options"
-      : "Configure Custom Text Input"
+      : "Configure OLED Display"
     : `Configure ${type.toUpperCase()} Jack`;
 
   if (isCustomWizard && wizardStep === "choice") {
@@ -193,6 +201,9 @@ export default function AddControlModal(props) {
               <span className="control-choice-title">
                 Fixed Options (Dropdown)
               </span>
+              <p className="control-choice-desc">
+                Select from a preset list of modes or parameters
+              </p>
             </div>
           </label>
 
@@ -211,9 +222,10 @@ export default function AddControlModal(props) {
               className="control-choice-radio"
             />
             <div>
-              <span className="control-choice-title">
-                Custom Text (Free-form Input)
-              </span>
+              <span className="control-choice-title">OLED Display</span>
+              <p className="control-choice-desc">
+                Place a resizable &quot;OLED screen&quot; input box on the faceplate to type settings during patch creation. Ideal for multi-FX or menu-driven modules.
+              </p>
             </div>
           </label>
         </div>
@@ -276,12 +288,12 @@ export default function AddControlModal(props) {
           </div>
         )}
 
-        {/* HELPER TEXT FOR CUSTOM TEXT INPUT */}
+        {/* HELPER TEXT FOR OLED DISPLAY */}
         {isCustom && !isDropdown && (
           <div className="modal-helper-text">
-            This creates an open text field on the module faceplate where you
-            can type custom values during patch creation. Ideal for multi-FX
-            modules.
+            Places a resizable OLED screen box on the faceplate where you can
+            type settings during patch creation. Ideal for multi-FX or
+            menu-driven modules.
           </div>
         )}
 
@@ -437,7 +449,7 @@ export default function AddControlModal(props) {
           </div>
         )}
 
-        {isCustom && <ColorKeywordTip />}
+        {isDropdown && <ColorKeywordTip />}
 
         {/* MODAL ACTIONS */}
         <div

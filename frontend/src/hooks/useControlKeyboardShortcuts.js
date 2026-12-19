@@ -1,6 +1,10 @@
 import { useEffect } from "react";
 import { useModuleEditor } from "./useModuleEditor";
-import { clampFaderPositionToContainer } from "../utils/moduleCalibrationUtils";
+import {
+  clampFaderPositionToContainer,
+  clampOledPositionToFaceplate,
+  isOledControl,
+} from "../utils/moduleCalibrationUtils";
 
 const NUDGE_STEP_PERCENT = 0.25;
 const FAST_NUDGE_STEP_PERCENT = NUDGE_STEP_PERCENT * 2;
@@ -51,12 +55,16 @@ export default function useControlKeyboardShortcuts({
       else if (e.key === "ArrowDown") dy = step;
       else return;
 
-      const jack = (activeModule.calibration?.jacks || []).find(
-        (j) => j.id === selectedJackId
-      );
+      const jack =
+        (activeModule.calibration?.jacks || []).find(
+          (j) => j.id === selectedJackId
+        ) ||
+        (activeModule.calibration?.customControls || []).find(
+          (c) => c.id === selectedJackId && isOledControl(c)
+        );
       if (
         !jack ||
-        jack.type === "custom" ||
+        (jack.type === "custom" && !isOledControl(jack)) ||
         typeof jack.x !== "number" ||
         typeof jack.y !== "number"
       ) {
@@ -72,6 +80,15 @@ export default function useControlKeyboardShortcuts({
 
       if (jack.type === "fader") {
         const clamped = clampFaderPositionToContainer(
+          desiredX,
+          desiredY,
+          jack,
+          activeModule
+        );
+        nextX = clamped.x;
+        nextY = clamped.y;
+      } else if (isOledControl(jack)) {
+        const clamped = clampOledPositionToFaceplate(
           desiredX,
           desiredY,
           jack,

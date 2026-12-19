@@ -221,6 +221,7 @@ export default function CalibrationView({
                       isFader,
                       isSwitch,
                       isCustom,
+                      isOled,
                     } = getCalibrationBadgeConfig(item, cat);
 
                     const scalePercent = getControlScalePercent(item);
@@ -275,7 +276,7 @@ export default function CalibrationView({
                                   ? "mr-[calc(0.5rem+1ch+0.5px)]"
                                   : "mr-2"
                               } ${
-                                isCustom
+                                isCustom && !isOled
                                   ? `${
                                       badgeLabel.includes(" ")
                                         ? "w-min whitespace-normal"
@@ -303,14 +304,14 @@ export default function CalibrationView({
                                     </div>
                                   ))}
                                 </div>
-                              ) : isCustom && item.placeholder ? (
+                              ) : isCustom && !isOled && item.placeholder ? (
                                 <div className="text-[1.05rem] font-medium italic leading-snug break-words [overflow-wrap:anywhere]">
                                   {renderColorizedText(item.placeholder)}
                                 </div>
                               ) : (
                                 <span
                                   className={`card-title ${
-                                    isCustom
+                                    isCustom && !isOled
                                       ? "break-words [overflow-wrap:anywhere] whitespace-normal leading-snug"
                                       : "truncate"
                                   } block`}

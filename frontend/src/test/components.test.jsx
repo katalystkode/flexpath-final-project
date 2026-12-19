@@ -101,7 +101,9 @@ describe("Components & Workspaces Integration Suite", () => {
               { id: "j2", name: "In", type: "input", x: 20, y: 80 },
               { id: "k1", name: "Freq", type: "knob", x: 50, y: 30 },
             ],
-            customControls: [{ id: "c1", name: "Model", type: "custom", x: 50, y: 15 }],
+            customControls: [
+          { id: "c1", name: "Model", type: "custom", controlSubtype: "text", x: 50, y: 15, width: 72, height: 32 },
+        ],
           },
         },
       ])
@@ -216,7 +218,9 @@ describe("Components & Workspaces Integration Suite", () => {
             size: 40,
           },
         ],
-        customControls: [{ id: "c1", name: "Model", type: "custom", x: 50, y: 15 }],
+        customControls: [
+          { id: "c1", name: "Model", type: "custom", controlSubtype: "text", x: 50, y: 15, width: 72, height: 32 },
+        ],
       },
     };
     const sampleMod2 = {
@@ -310,7 +314,7 @@ describe("Components & Workspaces Integration Suite", () => {
     expect(screen.getAllByText(/Configure INPUT Jack/i).length).toBeGreaterThan(0);
     u1();
 
-    // 2. Patch Studio: switch to Connections tab & open AddConnectionModal
+    // 2. Patch Studio: test OLED display inline edit, switch to Connections tab & open AddConnectionModal
     const { unmount: u2 } = renderWithProviders(
       <>
         <ModalTrigger type="addConnection" />
@@ -318,6 +322,25 @@ describe("Components & Workspaces Integration Suite", () => {
       </>,
       { route: "/patch-studio" }
     );
+    const oledBox = document.querySelector(".oled-display-control");
+    expect(oledBox).toBeTruthy();
+    const sidebarOledInput = document.querySelector(
+      '[data-oled-input-key="plaits-1-c1"]'
+    );
+    expect(sidebarOledInput).toBeTruthy();
+    fireEvent.mouseOver(oledBox);
+    expect(sidebarOledInput).toHaveClass("oled-input-hover-glow");
+    fireEvent.click(oledBox);
+    expect(sidebarOledInput).toHaveClass("oled-input-active-glow");
+    fireEvent.mouseOut(oledBox);
+    expect(sidebarOledInput).not.toHaveClass("oled-input-hover-glow");
+    expect(sidebarOledInput).toHaveClass("oled-input-active-glow");
+    const oledInput = screen.getByLabelText("Model");
+    fireEvent.change(oledInput, { target: { value: "Hall Reverb" } });
+    expect(sidebarOledInput).toHaveClass("oled-input-active-glow");
+    fireEvent.keyDown(oledInput, { key: "Enter" });
+    expect(sidebarOledInput).not.toHaveClass("oled-input-active-glow");
+    expect(screen.getAllByText("Hall Reverb").length).toBeGreaterThan(0);
     const connTabs = screen.getAllByText(/CONNECTIONS/i);
     fireEvent.click(connTabs[0]);
     fireEvent.click(screen.getByText("OPEN_addConnection"));
