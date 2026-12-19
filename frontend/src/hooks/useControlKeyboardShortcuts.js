@@ -3,6 +3,7 @@ import { useModuleEditor } from "./useModuleEditor";
 import {
   clampFaderPositionToContainer,
   clampOledPositionToFaceplate,
+  isButtonControl,
   isOledControl,
 } from "../utils/moduleCalibrationUtils";
 
@@ -60,11 +61,16 @@ export default function useControlKeyboardShortcuts({
           (j) => j.id === selectedJackId
         ) ||
         (activeModule.calibration?.customControls || []).find(
-          (c) => c.id === selectedJackId && isOledControl(c)
+          (c) =>
+            c.id === selectedJackId &&
+            (isOledControl(c) || isButtonControl(c))
         );
       if (
         !jack ||
-        (jack.type === "custom" && !isOledControl(jack)) ||
+        jack.hideOnFaceplate ||
+        (jack.type === "custom" &&
+          !isOledControl(jack) &&
+          !isButtonControl(jack)) ||
         typeof jack.x !== "number" ||
         typeof jack.y !== "number"
       ) {

@@ -5,9 +5,12 @@ import { DataContext } from "../../context/DataContext";
 import { ModalContext } from "../../context/ModalContext";
 import useSmartPopover from "../../hooks/useSmartPopover";
 import {
+  BUTTON_OFF_VALUE,
   getModuleCopyNumbers,
   getModuleCustomControls,
   getModuleSwitches,
+  hasExplicitOffOption,
+  isButtonOffValue,
   resolveSwitchPositionIndex,
   resolveSwitchPositions,
   setControlHoverGlow,
@@ -233,6 +236,7 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                               <button
                                 type="button"
                                 disabled={isLocked}
+                                title={currentLabel}
                                 onClick={(e) => togglePopover(e, dropdownKey)}
                                 className={`w-full inline-flex items-center justify-between gap-1.5 px-2.5 py-1 text-sm font-mono font-bold rounded bg-[#10151f]/90 border transition-all duration-150 cursor-pointer min-w-0 ${
                                   isOpen
@@ -254,14 +258,14 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
 
                               {isOpen && (
                                 <div
-                                  className={`modal-dropdown-menu modal-dropdown-popover absolute left-0 right-0 z-50 max-h-[190px] overflow-y-auto custom-scrollbar p-1.5 rounded-lg flex flex-col gap-0.5 ${
+                                  className={`modal-dropdown-menu modal-dropdown-popover absolute right-0 min-w-full w-max max-w-[280px] z-50 max-h-[190px] overflow-y-auto custom-scrollbar p-1.5 rounded-lg flex flex-col gap-0.5 ${
                                     isDropUp
                                       ? "bottom-[calc(100%+4px)]"
                                       : "top-[calc(100%+4px)]"
                                   }`}
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  <div className="text-[10px] uppercase font-mono tracking-wider text-[#8a94a6] px-2 py-1 border-b border-white/5 mb-0.5 select-none flex items-center justify-between">
+                                  <div className="text-[10px] uppercase font-mono tracking-wider text-[#8a94a6] px-2 py-1 border-b border-white/5 mb-0.5 select-none flex items-center justify-between gap-3">
                                     <span>{sw.name} Position</span>
                                     <span className="text-[9px] text-[#6b7280]">
                                       ({positions.length})
@@ -282,11 +286,11 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                                           );
                                           closePopover();
                                         }}
-                                        className={`modal-dropdown-item w-full px-2.5 py-1.5 text-sm font-mono rounded-md cursor-pointer flex items-center justify-between text-left ${
+                                        className={`modal-dropdown-item w-full px-2.5 py-1.5 text-sm font-mono rounded-md cursor-pointer flex items-center justify-between gap-2 text-left ${
                                           isPosSelected ? "selected" : ""
                                         }`}
                                       >
-                                        <span className="truncate font-semibold">
+                                        <span className="font-semibold leading-snug break-words">
                                           {renderColorizedText(posLabel)}
                                         </span>
                                         {isPosSelected && (
@@ -314,19 +318,41 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                           ctrl.placeholder ??
                           (isReadOnly ? "—" : "");
 
+                        const isButtonOff =
+                          isDropdown && isButtonOffValue(currentVal);
+                        const isSyntheticOff =
+                          isDropdown && currentVal === BUTTON_OFF_VALUE;
+                        const showSyntheticOffOption =
+                          isDropdown && !hasExplicitOffOption(options);
+
                         if (isReadOnly) {
                           const inputKey = `${module.instanceId}-${ctrl.id}`;
+                          const isBtn = isDropdown && options.length > 0;
                           return (
                             <div key={ctrl.id} className="contents">
-                              <span className="text-xs font-mono text-[#00ffc4] font-semibold uppercase tracking-wider shrink-0 select-none">
+                              <span
+                                className="text-xs font-mono text-[#00ffc4] font-semibold uppercase tracking-wider shrink-0 select-none"
+                                onMouseEnter={() => setControlHoverGlow(ctrl.id, true)}
+                                onMouseLeave={() => setControlHoverGlow(ctrl.id, false)}
+                              >
                                 {ctrl.name}:
                               </span>
                               <div
-                                data-oled-input-key={inputKey}
+                                {...(isBtn
+                                  ? { "data-dropdown-key": inputKey }
+                                  : { "data-oled-input-key": inputKey })}
+                                onMouseEnter={() => setControlHoverGlow(ctrl.id, true)}
+                                onMouseLeave={() => setControlHoverGlow(ctrl.id, false)}
                                 className="w-full inline-flex items-center px-2.5 py-1 text-sm font-mono font-bold rounded bg-[#10151f]/90 border border-[#2c3545] text-[#e1e6ed] min-w-0 transition-all duration-150"
                               >
-                                <span className="truncate">
-                                  {renderColorizedText(String(currentVal))}
+                                <span
+                                  className={`truncate ${
+                                    isButtonOff ? "text-[#64748b] italic font-normal" : ""
+                                  }`}
+                                >
+                                  {isButtonOff
+                                    ? "Off"
+                                    : renderColorizedText(String(currentVal))}
                                 </span>
                               </div>
                             </div>
@@ -342,6 +368,8 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                               <span
                                 className="text-xs font-mono text-[#00ffc4] font-semibold uppercase tracking-wider shrink-0 select-none"
                                 onClick={(e) => e.stopPropagation()}
+                                onMouseEnter={() => setControlHoverGlow(ctrl.id, true)}
+                                onMouseLeave={() => setControlHoverGlow(ctrl.id, false)}
                               >
                                 {ctrl.name}:
                               </span>
@@ -349,10 +377,13 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                                 className="relative min-w-0"
                                 data-dropdown-key={dropdownKey}
                                 onClick={(e) => e.stopPropagation()}
+                                onMouseEnter={() => setControlHoverGlow(ctrl.id, true)}
+                                onMouseLeave={() => setControlHoverGlow(ctrl.id, false)}
                               >
                                 <button
                                   type="button"
                                   disabled={isLocked}
+                                  title={isButtonOff ? "Off" : String(currentVal)}
                                   onClick={(e) => togglePopover(e, dropdownKey)}
                                   className={`w-full inline-flex items-center justify-between gap-1.5 px-2.5 py-1 text-sm font-mono font-bold rounded bg-[#10151f]/90 border transition-all duration-150 cursor-pointer min-w-0 ${
                                     isOpen
@@ -364,8 +395,16 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                                       : ""
                                   }`}
                                 >
-                                  <span className="truncate">
-                                    {renderColorizedText(currentVal)}
+                                  <span
+                                    className={`truncate ${
+                                      isButtonOff
+                                        ? "text-[#64748b] italic font-normal"
+                                        : ""
+                                    }`}
+                                  >
+                                    {isButtonOff
+                                      ? "Off"
+                                      : renderColorizedText(currentVal)}
                                   </span>
                                   <span className="text-[9px] text-[#00ffc4]/80 transition-transform duration-150 shrink-0">
                                     {isOpen && isDropUp ? "▲" : "▼"}
@@ -375,14 +414,14 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                                 {/* DROPDOWN MENU POPOVER */}
                                 {isOpen && (
                                   <div
-                                    className={`modal-dropdown-menu modal-dropdown-popover absolute left-0 right-0 z-50 max-h-[190px] overflow-y-auto custom-scrollbar p-1.5 rounded-lg flex flex-col gap-0.5 ${
+                                    className={`modal-dropdown-menu modal-dropdown-popover absolute right-0 min-w-full w-max max-w-[280px] z-50 max-h-[190px] overflow-y-auto custom-scrollbar p-1.5 rounded-lg flex flex-col gap-0.5 ${
                                       isDropUp
                                         ? "bottom-[calc(100%+4px)]"
                                         : "top-[calc(100%+4px)]"
                                     }`}
                                     onClick={(e) => e.stopPropagation()}
                                   >
-                                    <div className="text-[10px] uppercase font-mono tracking-wider text-[#8a94a6] px-2 py-1 border-b border-white/5 mb-0.5 select-none flex items-center justify-between">
+                                    <div className="text-[10px] uppercase font-mono tracking-wider text-[#8a94a6] px-2 py-1 border-b border-white/5 mb-0.5 select-none flex items-center justify-between gap-3">
                                       <span>Select {ctrl.name}</span>
                                       <span className="text-[9px] text-[#6b7280]">
                                         ({options.length})
@@ -403,11 +442,11 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                                             );
                                             closePopover();
                                           }}
-                                          className={`modal-dropdown-item w-full px-2.5 py-1.5 text-sm font-mono rounded-md cursor-pointer flex items-center justify-between text-left ${
+                                          className={`modal-dropdown-item w-full px-2.5 py-1.5 text-sm font-mono rounded-md cursor-pointer flex items-center justify-between gap-2 text-left ${
                                             isOptSelected ? "selected" : ""
                                           }`}
                                         >
-                                          <span className="truncate font-semibold">
+                                          <span className="font-semibold leading-snug break-words">
                                             {renderColorizedText(opt)}
                                           </span>
                                           {isOptSelected && (
@@ -416,6 +455,28 @@ export default function PatchRackView({ readOnlyPatch } = {}) {
                                         </button>
                                       );
                                     })}
+                                    {showSyntheticOffOption && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          updateCustomValue?.(
+                                            module.instanceId,
+                                            ctrl.id,
+                                            BUTTON_OFF_VALUE
+                                          );
+                                          closePopover();
+                                        }}
+                                        className={`modal-dropdown-item w-full px-2.5 py-1.5 text-sm font-mono rounded-md cursor-pointer flex items-center justify-between text-left border-t border-white/10 mt-0.5 pt-1.5 text-[#8a94a6] ${
+                                          isSyntheticOff ? "selected" : ""
+                                        }`}
+                                      >
+                                        <span className="truncate italic">Off</span>
+                                        {isSyntheticOff && (
+                                          <i className="bi bi-check-lg text-[#94a3b8] ml-1.5 shrink-0 text-sm font-bold" />
+                                        )}
+                                      </button>
+                                    )}
                                   </div>
                                 )}
                               </div>

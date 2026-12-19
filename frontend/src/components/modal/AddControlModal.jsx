@@ -16,29 +16,22 @@ export default function AddControlModal(props) {
   const { commitCalibration, addControl, addCustomControl } = useModuleEditor();
 
   const item = props?.item || modalProps?.item || null;
-  const isCustomWizard = activeModal === "customWizard";
-  const isEditMode =
-    !isCustomWizard && (activeModal === "editControl" || Boolean(item));
+  const isEditMode = activeModal === "editControl" || Boolean(item);
 
-  const type = isCustomWizard
-    ? "custom"
-    : isEditMode
+  const type = isEditMode
     ? item?.type || "input"
     : props?.type || modalProps?.type || "input";
   const initialX = props?.coords?.x ?? modalProps?.coords?.x ?? 50;
   const initialY = props?.coords?.y ?? modalProps?.coords?.y ?? 50;
 
-  const [wizardStep, setWizardStep] = useState("choice");
-  const [customSubtype, setCustomSubtype] = useState("dropdown");
+  const customSubtype = isEditMode
+    ? item?.controlSubtype || "dropdown"
+    : props?.controlSubtype || modalProps?.controlSubtype || "dropdown";
 
   const isRotary = type === "knob" || type === "attenuator";
   const isFader = type === "fader";
-  const isCustom = isCustomWizard || type === "custom";
-  const isDropdown =
-    isCustom &&
-    (isCustomWizard
-      ? customSubtype === "dropdown"
-      : item?.controlSubtype === "dropdown");
+  const isCustom = type === "custom";
+  const isDropdown = isCustom && customSubtype === "dropdown";
 
   const labelInputRef = useRef(null);
   const initialControlLabel = isEditMode ? item?.name || "" : "";
@@ -48,6 +41,9 @@ export default function AddControlModal(props) {
   const [activeSignalIndex, setActiveSignalIndex] = useState(1);
   const [options, setOptions] = useState(() =>
     item?.options && item.options.length > 0 ? item.options : ["", ""]
+  );
+  const [showOnFaceplate, setShowOnFaceplate] = useState(
+    () => !item?.hideOnFaceplate
   );
 
   if (isEditMode && (!item || !activeModule)) return null;
@@ -79,27 +75,33 @@ export default function AddControlModal(props) {
         : ["audio", "cv", "both"][activeSignalIndex];
     const resolvedFaderRotation = [0, 90, 45][activeFaderOrientationIndex] ?? 0;
 
-    if (isCustomWizard) {
+    if (isCustom && !isEditMode) {
       const filteredOptions = options.map((opt) => opt.trim()).filter(Boolean);
-      if (customSubtype === "dropdown" && filteredOptions.length === 0) return;
+      if (isDropdown && filteredOptions.length === 0) return;
+
+      const resolvedButtonSize = isDropdown
+        ? resolveRecentControlSize(
+            "button",
+            activeModule?.calibration?.customControls
+          )
+        : null;
 
       const newCustom = {
         id: `custom-${Date.now()}`,
         type: "custom",
         controlSubtype: customSubtype,
         name: controlLabel.trim(),
-        options: customSubtype === "dropdown" ? filteredOptions : [],
+        options: isDropdown ? filteredOptions : [],
         x: initialX,
         y: initialY,
-        ...(customSubtype === "text"
-          ? { width: DEFAULT_OLED_WIDTH, height: DEFAULT_OLED_HEIGHT }
-          : {}),
+        hideOnFaceplate: !showOnFaceplate,
+        ...(isDropdown
+          ? { size: resolvedButtonSize }
+          : { width: DEFAULT_OLED_WIDTH, height: DEFAULT_OLED_HEIGHT }),
       };
 
       addCustomControl(newCustom);
-      if (customSubtype === "text") {
-        setSelectedJackId(newCustom.id);
-      }
+      setSelectedJackId(newCustom.id);
       closeModal();
       return;
     }
@@ -116,6 +118,7 @@ export default function AddControlModal(props) {
           ...c,
           name: controlLabel.trim(),
           options: isDropdown ? filteredOptions : c.options,
+          hideOnFaceplate: !showOnFaceplate,
         };
       });
 
@@ -170,85 +173,9 @@ export default function AddControlModal(props) {
     ? "Configure Fader Control"
     : isCustom
     ? isDropdown
-      ? "Configure Fixed Options"
+      ? "Configure Button"
       : "Configure OLED Display"
     : `Configure ${type.toUpperCase()} Jack`;
-
-  if (isCustomWizard && wizardStep === "choice") {
-    return (
-      <>
-        <h3 className="modal-title">Add Custom Parameter</h3>
-        <p className="modal-body modal-helper-text">
-          Choose how this parameter should behave:
-        </p>
-
-        <div className="control-type-choices">
-          <label
-            onClick={() => setCustomSubtype("dropdown")}
-            className={`control-choice-card ${
-              customSubtype === "dropdown" ? "active" : ""
-            }`}
-          >
-            <input
-              type="radio"
-              name="control-mode-choice"
-              value="dropdown"
-              checked={customSubtype === "dropdown"}
-              onChange={() => setCustomSubtype("dropdown")}
-              className="control-choice-radio"
-            />
-            <div>
-              <span className="control-choice-title">
-                Fixed Options (Dropdown)
-              </span>
-              <p className="control-choice-desc">
-                Select from a preset list of modes or parameters
-              </p>
-            </div>
-          </label>
-
-          <label
-            onClick={() => setCustomSubtype("text")}
-            className={`control-choice-card ${
-              customSubtype === "text" ? "active" : ""
-            }`}
-          >
-            <input
-              type="radio"
-              name="control-mode-choice"
-              value="text"
-              checked={customSubtype === "text"}
-              onChange={() => setCustomSubtype("text")}
-              className="control-choice-radio"
-            />
-            <div>
-              <span className="control-choice-title">OLED Display</span>
-              <p className="control-choice-desc">
-                Place a resizable &quot;OLED screen&quot; input box on the faceplate to type settings during patch creation. Ideal for multi-FX or menu-driven modules.
-              </p>
-            </div>
-          </label>
-        </div>
-
-        <div className="modal-actions mt-5">
-          <button
-            type="button"
-            onClick={closeModal}
-            className="modal-btn secondary-btn"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => setWizardStep("config")}
-            className="modal-btn add-to-rack-btn"
-          >
-            Continue
-          </button>
-        </div>
-      </>
-    );
-  }
 
   return (
     <>
@@ -449,23 +376,33 @@ export default function AddControlModal(props) {
           </div>
         )}
 
+        {isCustom && (
+          <div className="form-group modal-form-group-spaced">
+            <label className="flex items-start gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={showOnFaceplate}
+                onChange={(e) => setShowOnFaceplate(e.target.checked)}
+                className="mt-0.5 accent-[#00ffc4] cursor-pointer"
+              />
+              <span className="flex flex-col">
+                <span className="text-sm font-medium text-[#e1e6ed]">
+                  Show on module faceplate
+                </span>
+                <span className="text-xs text-[#94a3b8] leading-snug mt-0.5">
+                  {isDropdown
+                    ? "Uncheck for hidden or shift-combo settings (e.g., Shift + knob) to keep it as a sidebar-only dropdown."
+                    : "Uncheck if the module has no physical screen to keep it as a sidebar-only text field (e.g., Preset #)."}
+                </span>
+              </span>
+            </label>
+          </div>
+        )}
+
         {isDropdown && <ColorKeywordTip />}
 
         {/* MODAL ACTIONS */}
-        <div
-          className={`modal-actions ${
-            isCustomWizard ? "modal-actions-between" : "modal-actions-end"
-          } !mt-7`}
-        >
-          {isCustomWizard && (
-            <button
-              type="button"
-              onClick={() => setWizardStep("choice")}
-              className="modal-btn secondary-btn"
-            >
-              &larr; Back
-            </button>
-          )}
+        <div className="modal-actions modal-actions-end !mt-7">
           <div className="modal-actions-end">
             <button
               type="button"

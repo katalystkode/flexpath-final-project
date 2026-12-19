@@ -3,10 +3,12 @@ import { useModuleEditor } from "./useModuleEditor";
 import {
   DEFAULT_OLED_HEIGHT,
   DEFAULT_OLED_WIDTH,
+  MAX_BUTTON_SIZE,
   MAX_FADER_SIZE,
   MAX_OLED_HEIGHT,
   MAX_OLED_WIDTH,
   MAX_SWITCH_SIZE,
+  MIN_BUTTON_SIZE,
   MIN_FADER_SIZE,
   MIN_OLED_HEIGHT,
   MIN_OLED_WIDTH,
@@ -15,6 +17,7 @@ import {
   clampFaderPositionToContainer,
   clampOledPositionToFaceplate,
   getDefaultControlSize,
+  isButtonControl,
   isOledControl,
 } from "../utils/moduleCalibrationUtils";
 import { getRemInPixels } from "../utils/patchLayoutUtils";
@@ -164,8 +167,10 @@ export default function useControlGestures({
 
       document.body.classList.add("resizing-knob");
 
+      const isButton = isButtonControl(jackData);
       const initialSize =
-        Number(jackData.size) || getDefaultControlSize(jackData.type);
+        Number(jackData.size) ||
+        getDefaultControlSize(isButton ? "button" : jackData.type);
       let finalSize = initialSize;
       let didResize = false;
 
@@ -179,8 +184,16 @@ export default function useControlGestures({
       const isSliderSwitch = isSwitch && jackData.switchStyle === "slider";
       const isHorizSlider = isSliderSwitch && jackData.orientation === "horizontal";
       const isVertSlider = isSliderSwitch && !isHorizSlider;
-      const minSize = isSwitch ? MIN_SWITCH_SIZE : 20;
-      const maxSize = isSwitch ? MAX_SWITCH_SIZE : 220;
+      const minSize = isSwitch
+        ? MIN_SWITCH_SIZE
+        : isButton
+        ? MIN_BUTTON_SIZE
+        : 20;
+      const maxSize = isSwitch
+        ? MAX_SWITCH_SIZE
+        : isButton
+        ? MAX_BUTTON_SIZE
+        : 220;
 
       const onMouseMove = (moveEvent) => {
         const currentDist = Math.hypot(moveEvent.clientX - centerX, moveEvent.clientY - centerY);

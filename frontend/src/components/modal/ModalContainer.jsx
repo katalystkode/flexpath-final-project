@@ -33,7 +33,6 @@ export default function ModalContainer() {
         return <NewPatchModal {...modalProps} />;
       case "addControl":
       case "editControl":
-      case "customWizard":
         return <AddControlModal {...modalProps} />;
       case "switchWizard":
       case "editSwitch":

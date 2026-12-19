@@ -3,17 +3,22 @@ import JackControl from "../controls/JackControl";
 import RotaryControl from "../controls/RotaryControl";
 import FaderControl from "../controls/FaderControl";
 import SwitchControl from "../controls/SwitchControl";
+import ButtonControl from "../controls/ButtonControl";
 import OledDisplayControl from "../controls/OledDisplayControl";
 import useControlGestures from "../../hooks/useControlGestures";
-import { isOledControl } from "../../utils/moduleCalibrationUtils";
+import { isButtonControl, isOledControl } from "../../utils/moduleCalibrationUtils";
 
 export default function ControlOverlay({ moduleData, selectedJackId, onSelectControl }) {
   const overlayRef = useRef(null);
   const isLocked = moduleData?.calibration?.isLocked === true;
   const jacks = moduleData?.calibration?.jacks || [];
-  const oledControls = (
-    moduleData?.calibration?.customControls || []
-  ).filter(isOledControl);
+  const customControls = moduleData?.calibration?.customControls || [];
+  const buttonControls = customControls.filter(
+    (c) => isButtonControl(c) && !c.hideOnFaceplate
+  );
+  const oledControls = customControls.filter(
+    (c) => isOledControl(c) && !c.hideOnFaceplate
+  );
 
   const {
     handleDragMouseDown,
@@ -97,6 +102,22 @@ export default function ControlOverlay({ moduleData, selectedJackId, onSelectCon
           />
         );
       })}
+
+      {buttonControls.map((ctrl) => (
+        <ButtonControl
+          key={ctrl.id}
+          control={ctrl}
+          mode="editor"
+          isSelected={ctrl.id === selectedJackId}
+          isLocked={isLocked}
+          cursorClass={isLocked ? "cursor-pointer" : "cursor-grab"}
+          onClick={onSelectControl}
+          onMouseDown={(e) => handleDragMouseDown(e, ctrl)}
+          onResizeMouseDown={handleResizeMouseDown}
+          onMouseEnter={() => handleCardHover(ctrl.id, true)}
+          onMouseLeave={() => handleCardHover(ctrl.id, false)}
+        />
+      ))}
 
       {oledControls.map((ctrl) => (
         <OledDisplayControl

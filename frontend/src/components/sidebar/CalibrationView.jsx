@@ -72,7 +72,8 @@ export default function CalibrationView({
   const orderedEditableItems = useMemo(
     () =>
       CALIBRATION_CATEGORIES.filter(
-        (cat) => cat.key !== "custom" && cat.key !== "switch"
+        (cat) =>
+          cat.key !== "button" && cat.key !== "oled" && cat.key !== "switch"
       ).flatMap(
         (cat) => sortControlsByName(jacks.filter(cat.filter))
       ),
@@ -192,7 +193,8 @@ export default function CalibrationView({
             <br />
             Click <strong>+ Input</strong>, <strong>+ Output</strong>,{" "}
             <strong>+ Knob</strong>, <strong>+ Fader</strong>,{" "}
-            <strong>+ Switch</strong>, or <strong>+ Custom</strong>.
+            <strong>+ Switch</strong>, <strong>+ Button</strong>, or{" "}
+            <strong>+ OLED</strong>.
           </div>
         ) : (
           populatedCategories.map(({ cat, items: groupItems }) => {
@@ -222,10 +224,15 @@ export default function CalibrationView({
                       isSwitch,
                       isCustom,
                       isOled,
+                      isButton,
                     } = getCalibrationBadgeConfig(item, cat);
 
                     const scalePercent = getControlScalePercent(item);
-                    const matchPeers = getControlMatchPeers(item, jacks);
+                    const matchPeers = getControlMatchPeers(
+                      item,
+                      jacks,
+                      customControls
+                    );
                     const isModalEdited = isCustom || isSwitch;
                     const isEditing = !isModalEdited && inlineEdit.editingId === item.id;
 
@@ -242,7 +249,9 @@ export default function CalibrationView({
                           if (isLocked) return;
                           if (isSwitch) {
                             openModal("editSwitch", { item });
-                          } else if (!isCustom) {
+                          } else if (isCustom) {
+                            openModal("editControl", { item });
+                          } else {
                             inlineEdit.startEditing(item);
                           }
                         }}
@@ -276,7 +285,7 @@ export default function CalibrationView({
                                   ? "mr-[calc(0.5rem+1ch+0.5px)]"
                                   : "mr-2"
                               } ${
-                                isCustom && !isOled
+                                isCustom && !isOled && !isButton
                                   ? `${
                                       badgeLabel.includes(" ")
                                         ? "w-min whitespace-normal"
@@ -291,35 +300,34 @@ export default function CalibrationView({
 
                             {/* CONTROL DETAILS */}
                             <div className="card-info min-w-0 flex-1">
-                              {isCustom &&
-                              item.options &&
-                              item.options.length > 0 ? (
-                                <div className="flex flex-col gap-1 text-[1.05rem] font-medium leading-snug">
-                                  {item.options.map((opt, idx) => (
-                                    <div
-                                      key={idx}
-                                      className="break-words [overflow-wrap:anywhere]"
-                                    >
-                                      {renderColorizedText(opt)}
-                                    </div>
-                                  ))}
-                                </div>
-                              ) : isCustom && !isOled && item.placeholder ? (
-                                <div className="text-[1.05rem] font-medium italic leading-snug break-words [overflow-wrap:anywhere]">
-                                  {renderColorizedText(item.placeholder)}
-                                </div>
-                              ) : (
-                                <span
-                                  className={`card-title ${
-                                    isCustom && !isOled
-                                      ? "break-words [overflow-wrap:anywhere] whitespace-normal leading-snug"
-                                      : "truncate"
-                                  } block`}
-                                >
-                                  {renderColorizedText(item.name)}
+                              <span
+                                className={`card-title ${
+                                  isCustom && !isOled && !isButton
+                                    ? "break-words [overflow-wrap:anywhere] whitespace-normal leading-snug"
+                                    : "truncate"
+                                } block`}
+                              >
+                                {renderColorizedText(item.name)}
+                              </span>
+                              {isCustom && item.hideOnFaceplate && (
+                                <span className="card-meta text-[0.72rem] italic text-[#8a94a6] block">
+                                  Sidebar only
                                 </span>
                               )}
-                              {isSwitch ? (
+                              {isButton &&
+                              item.options &&
+                              item.options.length > 0 ? (
+                                <div className="flex flex-col gap-0.5 mt-0.5">
+                                  {item.options.map((opt, idx) => (
+                                    <span
+                                      key={idx}
+                                      className="card-meta block leading-snug break-words [overflow-wrap:anywhere]"
+                                    >
+                                      {renderColorizedText(opt)}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : isSwitch ? (
                                 (() => {
                                   const customPos = getCustomSwitchPositions(item);
                                   if (customPos.length === 0) return null;
@@ -393,9 +401,10 @@ export default function CalibrationView({
                         )}
 
                         {/* Match size/length */}
-                        {(isRotary || isFader || isSwitch) && isSelected && !isEditing && !isLocked && (() => {
+                        {(isRotary || isFader || isSwitch || (isButton && !item.hideOnFaceplate)) && isSelected && !isEditing && !isLocked && (() => {
                           const currentSize =
-                            Number(item.size) || getDefaultControlSize(item.type);
+                            Number(item.size) ||
+                            getDefaultControlSize(isButton ? "button" : item.type);
                           const { min: minSize, max: maxSize } = getControlSizeBounds(
                             item,
                             activeModule

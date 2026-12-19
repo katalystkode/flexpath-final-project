@@ -152,7 +152,7 @@ export const CALIBRATION_CATEGORIES = [
   {
     key: "input",
     label: "Inputs",
-    headerColorClass: "text-[#00ffc4]",
+    headerColorClass: "text-[#00f3ff]",
     pillClass: "jack-type-pill--input",
     filter: (i) => i.type === "input",
   },
@@ -185,11 +185,18 @@ export const CALIBRATION_CATEGORIES = [
     filter: (i) => i.type === "switch",
   },
   {
-    key: "custom",
-    label: "Custom Parameters",
+    key: "button",
+    label: "Buttons",
+    headerColorClass: "text-[#ffe600]",
+    pillClass: "jack-type-pill--button",
+    filter: (i) => isButtonControl(i),
+  },
+  {
+    key: "oled",
+    label: "OLED Displays",
     headerColorClass: "text-[#00ffc4]",
     pillClass: "jack-type-pill--custom",
-    filter: (i) => i.type === "custom",
+    filter: (i) => isOledControl(i),
   },
 ];
 
@@ -203,6 +210,7 @@ export function getCalibrationBadgeConfig(item, category) {
   const isSwitch = item.type === "switch";
   const isCustom = item.type === "custom";
   const isOled = isOledControl(item);
+  const isButton = isButtonControl(item);
 
   let badgeLabel = item.type.toUpperCase();
   let pillClass = category.pillClass;
@@ -219,12 +227,13 @@ export function getCalibrationBadgeConfig(item, category) {
     badgeLabel = item.switchStyle === "slider" ? "SLIDE" : "LEVER";
     pillClass = "jack-type-pill--switch";
   } else if (isCustom) {
-    badgeLabel = isOled
-      ? "OLED"
-      : (item.name || item.controlSubtype || "CUSTOM").toUpperCase();
+    badgeLabel = isOled ? "OLED" : isButton ? "BUTTON" : (item.name || "CUSTOM").toUpperCase();
+    if (isButton) {
+      pillClass = "jack-type-pill--button";
+    }
   }
 
-  return { badgeLabel, pillClass, isRotary, isAtten, isFader, isSwitch, isCustom, isOled };
+  return { badgeLabel, pillClass, isRotary, isAtten, isFader, isSwitch, isCustom, isOled, isButton };
 }
 
 /*
@@ -303,35 +312,30 @@ preferring live calibration from activeRack if available.
 */
 export function getModuleCustomControls(module, activeRack = []) {
   if (!module) return [];
-  const liveMod =
-    (activeRack || []).find(
-      (m) =>
-        String(m.instanceId) === String(module.instanceId) ||
-        isSameModuleModel(m, module)
-    ) || module;
+  const liveMod = (activeRack || []).find(
+    (m) =>
+      String(m.instanceId) === String(module.instanceId) ||
+      isSameModuleModel(m, module)
+  );
 
-  const liveCustom = extractCustomControls(liveMod?.calibration);
-  return liveCustom.length > 0
-    ? liveCustom
-    : extractCustomControls(module.calibration);
+  if (liveMod?.calibration) {
+    return extractCustomControls(liveMod.calibration);
+  }
+  return extractCustomControls(module.calibration);
 }
 
 // Resolves calibrated switch controls for a placed module, preferring live activeRack calibration
 export function getModuleSwitches(module, activeRack = []) {
   if (!module) return [];
-  const liveMod =
-    (activeRack || []).find(
-      (m) =>
-        String(m.instanceId) === String(module.instanceId) ||
-        isSameModuleModel(m, module)
-    ) || null;
-  const liveSwitches = sortControlsByName(
-    (liveMod?.calibration?.jacks || []).filter((j) => j.type === "switch")
+  const liveMod = (activeRack || []).find(
+    (m) =>
+      String(m.instanceId) === String(module.instanceId) ||
+      isSameModuleModel(m, module)
   );
-  if (liveSwitches.length > 0) return liveSwitches;
-  return sortControlsByName(
-    (module.calibration?.jacks || []).filter((j) => j.type === "switch")
-  );
+  const sourceJacks = liveMod?.calibration
+    ? liveMod.calibration.jacks || []
+    : module.calibration?.jacks || [];
+  return sortControlsByName(sourceJacks.filter((j) => j.type === "switch"));
 }
 
 /*
@@ -353,6 +357,14 @@ export function setSwitchDropdownHoverGlow(moduleInstanceId, switchId, isHoverin
   el?.classList.toggle("switch-dropdown-hover-glow", Boolean(isHovering));
 }
 
+// Toggles the sidebar dropdown highlight in Patch Studio / Saved Patches when hovering a button SVG
+export function setButtonDropdownHoverGlow(moduleInstanceId, controlId, isHovering) {
+  if (typeof document === "undefined" || !moduleInstanceId || !controlId) return;
+  const key = `${moduleInstanceId}-${controlId}`;
+  const el = document.querySelector(`[data-dropdown-key="${key}"]`);
+  el?.classList.toggle("switch-dropdown-hover-glow", Boolean(isHovering));
+}
+
 // Toggles the sidebar text input highlight in Patch Studio / Saved Patches when hovering an OLED display
 export function setOledInputHoverGlow(moduleInstanceId, controlId, isHovering) {
   if (typeof document === "undefined" || !moduleInstanceId || !controlId) return;
@@ -365,6 +377,21 @@ export const MIN_FADER_SIZE = 32;
 export const MAX_FADER_SIZE = 300;
 export const MIN_SWITCH_SIZE = 20;
 export const MAX_SWITCH_SIZE = 120;
+export const MIN_BUTTON_SIZE = 18;
+export const MAX_BUTTON_SIZE = 80;
+export const BUTTON_OFF_VALUE = "__off__";
+
+export const isButtonOffValue = (val) => {
+  const normalized = String(val ?? "").trim().toLowerCase();
+  return (
+    normalized === BUTTON_OFF_VALUE ||
+    normalized === "off" ||
+    normalized === "none"
+  );
+};
+
+export const hasExplicitOffOption = (options = []) =>
+  Array.isArray(options) && options.some(isButtonOffValue);
 export const SLIDER_SWITCH_ASPECT = 0.62;
 export const DEFAULT_OLED_WIDTH = 72;
 export const DEFAULT_OLED_HEIGHT = 32;
@@ -376,11 +403,17 @@ export const MAX_OLED_HEIGHT = 140;
 export const isOledControl = (ctrl) =>
   ctrl?.type === "custom" && ctrl?.controlSubtype === "text";
 
+export const isButtonControl = (ctrl) =>
+  ctrl?.type === "custom" &&
+  (ctrl?.controlSubtype === "dropdown" ||
+    (Array.isArray(ctrl?.options) && ctrl.options.length > 0));
+
 export const CONTROL_SIZE_DEFAULTS = {
   knob: 96,
   attenuator: 32,
   fader: 112,
   switch: 40,
+  button: 28,
 };
 
 const CONTROL_SIZE_STORAGE_KEYS = {
@@ -388,6 +421,7 @@ const CONTROL_SIZE_STORAGE_KEYS = {
   attenuator: "last_attenuator_size",
   fader: "last_fader_size",
   switch: "last_switch_size",
+  button: "last_button_size",
 };
 
 // Bounding-box offsets (in rem) from a fader's center, including Rotate and Resize handles
@@ -660,6 +694,9 @@ export function resolveRecentControlSize(
         if (type === "switch") {
           return Math.max(MIN_SWITCH_SIZE, Math.min(MAX_SWITCH_SIZE, stored));
         }
+        if (type === "button") {
+          return Math.max(MIN_BUTTON_SIZE, Math.min(MAX_BUTTON_SIZE, stored));
+        }
         if (type === "knob" && stored < 64) return CONTROL_SIZE_DEFAULTS.knob;
         return stored;
       }
@@ -765,24 +802,30 @@ export function getControlSizeBounds(item, module = null) {
   if (item?.type === "switch") {
     return { min: MIN_SWITCH_SIZE, max: MAX_SWITCH_SIZE };
   }
+  if (isButtonControl(item)) {
+    return { min: MIN_BUTTON_SIZE, max: MAX_BUTTON_SIZE };
+  }
   return { min: 20, max: 220 };
 }
 
-// Calculates a rotary, fader, or switch control's display scale percentage
+// Calculates a rotary, fader, switch, or button control's display scale percentage
 export function getControlScalePercent(item) {
-  const type = item?.type;
+  const isBtn = isButtonControl(item);
+  const type = isBtn ? "button" : item?.type;
   const currentSize = Number(item?.size) || getDefaultControlSize(type);
   const baseline =
     type === "fader"
       ? CONTROL_SIZE_DEFAULTS.fader
       : type === "switch"
       ? CONTROL_SIZE_DEFAULTS.switch
+      : type === "button"
+      ? CONTROL_SIZE_DEFAULTS.button
       : 84;
   return Math.round((currentSize / baseline) * 100);
 }
 
 // Returns sibling controls on the same module for size/length matching
-export function getControlMatchPeers(item, jacks = []) {
+export function getControlMatchPeers(item, jacks = [], customControls = []) {
   if (!item) return [];
   if (item.type === "knob" || item.type === "attenuator") {
     return sortControlsByName(
@@ -799,6 +842,11 @@ export function getControlMatchPeers(item, jacks = []) {
   if (item.type === "switch") {
     return sortControlsByName(
       jacks.filter((j) => j.type === "switch" && j.id !== item.id)
+    );
+  }
+  if (isButtonControl(item)) {
+    return sortControlsByName(
+      customControls.filter((c) => isButtonControl(c) && c.id !== item.id)
     );
   }
   return [];

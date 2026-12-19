@@ -78,3 +78,14 @@ export function renderColorizedText(text) {
     return part;
   });
 }
+
+// Extracts the first matching CSS color name or hex code from a label (used for LED tinting)
+export function extractColorFromText(text, fallback = "#00ffc4") {
+  if (!text) return fallback;
+  const match = String(text).match(COLOR_REGEX);
+  if (!match || !match[0]) return fallback;
+  const token = match[0].toLowerCase();
+  if (token === "mint") return "#00ffc4";
+  if (token === "black") return "#64748b";
+  return match[0];
+}

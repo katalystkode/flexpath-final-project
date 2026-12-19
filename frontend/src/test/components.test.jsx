@@ -103,6 +103,16 @@ describe("Components & Workspaces Integration Suite", () => {
             ],
             customControls: [
           { id: "c1", name: "Model", type: "custom", controlSubtype: "text", x: 50, y: 15, width: 72, height: 32 },
+          {
+            id: "btn1",
+            name: "Resonator",
+            type: "custom",
+            controlSubtype: "dropdown",
+            options: ["Modal (Green)", "Sympathetic (Yellow)", "Inharmonic (Red)"],
+            x: 35,
+            y: 65,
+            size: 28,
+          },
         ],
           },
         },
@@ -220,6 +230,16 @@ describe("Components & Workspaces Integration Suite", () => {
         ],
         customControls: [
           { id: "c1", name: "Model", type: "custom", controlSubtype: "text", x: 50, y: 15, width: 72, height: 32 },
+          {
+            id: "btn1",
+            name: "Resonator",
+            type: "custom",
+            controlSubtype: "dropdown",
+            options: ["Modal (Green)", "Sympathetic (Yellow)", "Inharmonic (Red)"],
+            x: 35,
+            y: 65,
+            size: 28,
+          },
         ],
       },
     };
@@ -341,6 +361,22 @@ describe("Components & Workspaces Integration Suite", () => {
     fireEvent.keyDown(oledInput, { key: "Enter" });
     expect(sidebarOledInput).not.toHaveClass("oled-input-active-glow");
     expect(screen.getAllByText("Hall Reverb").length).toBeGreaterThan(0);
+
+    // Test Button HUD: click 1 opens HUD, click 2 cycles option, clicking option selects & closes
+    const modeBtn = document.querySelector(".button-control");
+    expect(modeBtn).toBeTruthy();
+    fireEvent.mouseOver(modeBtn);
+    fireEvent.mouseOut(modeBtn);
+    fireEvent.click(modeBtn);
+    expect(document.querySelector(".button-mode-hud")).toBeTruthy();
+    fireEvent.click(modeBtn);
+    const hudCloseBtn = screen.getByLabelText("Close Resonator options");
+    fireEvent.click(hudCloseBtn);
+    expect(document.querySelector(".button-mode-hud")).toBeFalsy();
+    fireEvent.click(modeBtn);
+    const hudItems = document.querySelectorAll(".button-mode-hud-item");
+    fireEvent.click(hudItems[2]);
+    expect(document.querySelector(".button-mode-hud")).toBeFalsy();
     const connTabs = screen.getAllByText(/CONNECTIONS/i);
     fireEvent.click(connTabs[0]);
     fireEvent.click(screen.getByText("OPEN_addConnection"));

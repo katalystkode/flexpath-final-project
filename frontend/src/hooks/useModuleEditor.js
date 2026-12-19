@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import {
   DEFAULT_CALIBRATION,
   cloneCalibration,
+  isButtonControl,
   isForeignModule,
   isSameModuleModel,
   saveRecentControlSize,
@@ -37,16 +38,28 @@ export function useModuleEditor(targetModule) {
     );
   };
 
-  // Saves the newly resized rotary diameter or fader length as the default for future controls and commits it
+  // Saves the newly resized control diameter or fader length as the default for future controls and commits it
   const handleResizeControl = (jackId, newSize, recordHistory = true) => {
     if (!currentModule) return;
-    const targetJack = currentModule.calibration?.jacks?.find((j) => j.id === jackId);
-    saveRecentControlSize(targetJack?.type, newSize);
+    const cal = currentModule.calibration || DEFAULT_CALIBRATION;
+    const targetJack = (cal.jacks || []).find((j) => j.id === jackId);
+    if (targetJack) {
+      saveRecentControlSize(targetJack.type, newSize);
+      const updatedJacks = (cal.jacks || []).map((j) =>
+        j.id === jackId ? { ...j, size: newSize } : j
+      );
+      commitCalibration({ ...cal, jacks: updatedJacks }, recordHistory);
+      return;
+    }
 
-    const updatedJacks = (currentModule.calibration?.jacks || []).map((j) =>
-      j.id === jackId ? { ...j, size: newSize } : j
+    const targetCustom = (cal.customControls || []).find((c) => c.id === jackId);
+    if (targetCustom && isButtonControl(targetCustom)) {
+      saveRecentControlSize("button", newSize);
+    }
+    const updatedCustom = (cal.customControls || []).map((c) =>
+      c.id === jackId ? { ...c, size: newSize } : c
     );
-    commitCalibration({ ...currentModule.calibration, jacks: updatedJacks }, recordHistory);
+    commitCalibration({ ...cal, customControls: updatedCustom }, recordHistory);
   };
 
   // Commits a fader's updated orientation angle (-90 to +90 deg in 5° steps)

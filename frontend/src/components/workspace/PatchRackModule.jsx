@@ -3,15 +3,18 @@ import { PatchContext } from "../../context/PatchContext";
 import RotaryControl from "../controls/RotaryControl";
 import FaderControl from "../controls/FaderControl";
 import SwitchControl from "../controls/SwitchControl";
+import ButtonControl from "../controls/ButtonControl";
 import OledDisplayControl from "../controls/OledDisplayControl";
 import useKnobTurnGesture from "../../hooks/useKnobTurnGesture";
 import useFaderSlideGesture from "../../hooks/useFaderSlideGesture";
 import {
   cycleSwitchPositionIndex,
   getDefaultControlSize,
+  isButtonControl,
   isOledControl,
   resolveSwitchPositionIndex,
   resolveSwitchPositions,
+  setButtonDropdownHoverGlow,
   setOledInputHoverGlow,
   setSwitchDropdownHoverGlow,
 } from "../../utils/moduleCalibrationUtils";
@@ -40,7 +43,11 @@ export default function PatchRackModule({
 
   const [editingOledId, setEditingOledId] = useState(null);
   const [hoveredOledId, setHoveredOledId] = useState(null);
-  const isOledInteraction = Boolean(editingOledId || hoveredOledId);
+  const [openButtonHudId, setOpenButtonHudId] = useState(null);
+  const [hoveredButtonId, setHoveredButtonId] = useState(null);
+  const isControlInteraction = Boolean(
+    editingOledId || hoveredOledId || openButtonHudId || hoveredButtonId
+  );
   const patchCtx = useContext(PatchContext);
   const currentMod = liveModule || module;
   const allControls = currentMod?.calibration?.jacks || [];
@@ -49,9 +56,13 @@ export default function PatchRackModule({
   );
   const faders = allControls.filter((j) => j.type === "fader");
   const switches = allControls.filter((j) => j.type === "switch");
-  const oledControls = (
-    currentMod?.calibration?.customControls || []
-  ).filter(isOledControl);
+  const customControls = currentMod?.calibration?.customControls || [];
+  const buttonControls = customControls.filter(
+    (c) => isButtonControl(c) && !c.hideOnFaceplate
+  );
+  const oledControls = customControls.filter(
+    (c) => isOledControl(c) && !c.hideOnFaceplate
+  );
 
   const { handleKnobMouseDown, handleKnobDoubleClick } = useKnobTurnGesture({
     module,
@@ -68,10 +79,13 @@ export default function PatchRackModule({
   return (
     <div
       data-module-instance-id={module.instanceId}
-      data-draggable-module={!isLocked && !isOledInteraction ? "true" : undefined}
-      draggable={!isLocked && !isOledInteraction}
+      data-draggable-module={!isLocked && !isControlInteraction ? "true" : undefined}
+      draggable={!isLocked && !isControlInteraction}
       onDragStart={(e) => {
-        if (isOledInteraction || e.target?.closest?.(".oled-display-control")) {
+        if (
+          isControlInteraction ||
+          e.target?.closest?.(".oled-display-control, .button-control")
+        ) {
           e.preventDefault();
           return;
         }
@@ -93,6 +107,8 @@ export default function PatchRackModule({
       } ${
         isBeingDragged
           ? "opacity-35 scale-[0.96] z-50 pointer-events-none"
+          : openButtonHudId
+          ? "z-50"
           : isSelected
           ? "z-30"
           : "z-10"
@@ -210,6 +226,43 @@ export default function PatchRackModule({
                   cycleSwitchPositionIndex(sw, activeIdx)
                 );
               }}
+            />
+          );
+        })}
+
+        {buttonControls.map((ctrl) => {
+          const isHudOpen = openButtonHudId === ctrl.id;
+          return (
+            <ButtonControl
+              key={ctrl.id}
+              control={ctrl}
+              mode="patch"
+              value={module.customValues?.[ctrl.id] ?? ctrl.options?.[0] ?? ""}
+              isHudOpen={isHudOpen}
+              isLocked={isConnectionsLocked}
+              isReadOnly={isLocked && isConnectionsLocked}
+              cursorClass="cursor-pointer"
+              onMouseEnter={() => {
+                setHoveredButtonId(ctrl.id);
+                setButtonDropdownHoverGlow(module.instanceId, ctrl.id, true);
+              }}
+              onMouseLeave={() => {
+                setHoveredButtonId((prev) => (prev === ctrl.id ? null : prev));
+                if (!isHudOpen) {
+                  setButtonDropdownHoverGlow(module.instanceId, ctrl.id, false);
+                }
+              }}
+              onToggleHud={(open) => {
+                setOpenButtonHudId(open ? ctrl.id : null);
+                setButtonDropdownHoverGlow(module.instanceId, ctrl.id, open);
+              }}
+              onCloseHud={() => {
+                setOpenButtonHudId((prev) => (prev === ctrl.id ? null : prev));
+                setButtonDropdownHoverGlow(module.instanceId, ctrl.id, false);
+              }}
+              onSelectOption={(nextOpt) =>
+                patchCtx?.updateCustomValue?.(module.instanceId, ctrl.id, nextOpt)
+              }
             />
           );
         })}

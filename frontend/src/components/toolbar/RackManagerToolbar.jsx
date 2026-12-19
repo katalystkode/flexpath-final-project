@@ -101,13 +101,26 @@ export default function RackManagerToolbar() {
           type="button"
           onClick={() => {
             setRackSidebarTab?.("calibration");
-            openModal("customWizard");
+            openModal("addControl", { type: "custom", controlSubtype: "dropdown" });
           }}
           disabled={isControlsDisabled}
           className={`btn-tactile ${isControlsDisabled ? "opacity-40 cursor-not-allowed" : ""}`}
-          title={controlsDisabledTitle || "Custom Wizard"}
+          title={controlsDisabledTitle || "Add Button or Sidebar Dropdown"}
         >
-          + CUSTOM
+          + BUTTON
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setRackSidebarTab?.("calibration");
+            openModal("addControl", { type: "custom", controlSubtype: "text" });
+          }}
+          disabled={isControlsDisabled}
+          className={`btn-tactile ${isControlsDisabled ? "opacity-40 cursor-not-allowed" : ""}`}
+          title={controlsDisabledTitle || "Add OLED Display or Sidebar Text Field"}
+        >
+          + OLED
         </button>
       </div>
 

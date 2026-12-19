@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import {
   getControlSizeBounds,
   getDefaultControlSize,
+  isButtonControl,
 } from "../utils/moduleCalibrationUtils";
 
 const HOLD_DELAY_MS = 280;
@@ -31,7 +32,9 @@ export default function useControlSizeStepper(activeModule, handleResizeControl)
 
     const { min: minSize, max: maxSize } = getControlSizeBounds(item, activeModule);
     const step = e.shiftKey ? 12 : 4;
-    let size = Number(item.size) || getDefaultControlSize(item.type);
+    let size =
+      Number(item.size) ||
+      getDefaultControlSize(isButtonControl(item) ? "button" : item.type);
 
     const applyStep = (recordHistory) => {
       const next = Math.max(minSize, Math.min(maxSize, Math.round(size + delta * step)));
@@ -68,7 +71,9 @@ export default function useControlSizeStepper(activeModule, handleResizeControl)
     e.stopPropagation();
 
     const { min: minSize, max: maxSize } = getControlSizeBounds(item, activeModule);
-    const currentSize = Number(item.size) || getDefaultControlSize(item.type);
+    const currentSize =
+      Number(item.size) ||
+      getDefaultControlSize(isButtonControl(item) ? "button" : item.type);
     const step = e.shiftKey ? 12 : 4;
     const next = Math.max(
       minSize,
